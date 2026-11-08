@@ -22,6 +22,10 @@
 
 1. please read guide or the code, add code to show all our feature in example of gos ;
 2. Read the gos guide and source, then add example code that demonstrates every gos feature.;
+## 2026-11-08 21:51:00
+
+1. please write test case for auto  of both generate code and wire to variable;
+2. Write tests for `@gos auto` that check both the generated `initVariable` code and assignment to global variables.;
 
 ## 2026-11-08 17:26:00
 
