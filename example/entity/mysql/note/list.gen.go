@@ -32,3 +32,39 @@ func (l NoteList) GetMapByID() map[int32]*Note {
 	}
 	return data
 }
+
+// GetIDSet collects unique ID values from the list.
+// It returns them in first-seen order, skipping nil elements.
+func (l NoteList) GetIDSet() []int32 {
+	seen := make(map[int32]struct{}, len(l))
+	data := make([]int32, 0, len(l))
+	for _, item := range l {
+		if item == nil {
+			continue
+		}
+		if _, ok := seen[item.ID]; ok {
+			continue
+		}
+		seen[item.ID] = struct{}{}
+		data = append(data, item.ID)
+	}
+	return data
+}
+
+// GetOwnerIDSet collects unique OwnerID values from the list.
+// It returns them in first-seen order, skipping nil elements.
+func (l NoteList) GetOwnerIDSet() []int32 {
+	seen := make(map[int32]struct{}, len(l))
+	data := make([]int32, 0, len(l))
+	for _, item := range l {
+		if item == nil {
+			continue
+		}
+		if _, ok := seen[item.OwnerID]; ok {
+			continue
+		}
+		seen[item.OwnerID] = struct{}{}
+		data = append(data, item.OwnerID)
+	}
+	return data
+}

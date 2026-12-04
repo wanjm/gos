@@ -146,6 +146,10 @@ func genTableForMongo(doc bson.M, pkg *astbasic.PkgBasic, dbVariable string, t b
 		gosStringBuilder.WriteString(" maps=")
 		gosStringBuilder.WriteString(strings.Join(t.Maps, ","))
 	}
+	if len(t.Sets) > 0 {
+		gosStringBuilder.WriteString(" sets=")
+		gosStringBuilder.WriteString(strings.Join(t.Sets, ","))
+	}
 	gosStringBuilder.WriteString("\n")
 	tableFile.AddBuilder(&gosStringBuilder)
 	fields, err := generateStruct(structName, doc, tableFile)
@@ -158,6 +162,9 @@ func genTableForMongo(doc bson.M, pkg *astbasic.PkgBasic, dbVariable string, t b
 	}
 	for _, m := range t.Maps {
 		methods = append(methods, m+"Map")
+	}
+	for _, s := range t.Sets {
+		methods = append(methods, s+"Set")
 	}
 
 	return genTableGenForMongo(tablepkg, structName, methods, fields)
@@ -206,7 +213,7 @@ func generateStruct(structName string, doc bson.M, tableFile *astbasic.GenedGoFi
 	return fields, nil
 }
 
-// genTableGenForMongo generates table.gen.go with collection type and Xs/Xmap methods.
+// genTableGenForMongo generates table.gen.go with collection type and Xs/XMap/XSet methods.
 func genTableGenForMongo(tablepkg *astbasic.PkgBasic, structName string, methods []string, fields []FieldInfo) error {
 	fieldMap := make(map[string]string)
 	for _, f := range fields {
@@ -219,7 +226,7 @@ func genTableGenForMongo(tablepkg *astbasic.PkgBasic, structName string, methods
 	collectionType := structName + "s"
 	sb.WriteString("type " + collectionType + " []*" + structName + "\n\n")
 	for _, methodName := range methods {
-		fieldName, isMap := parseMethodName(methodName)
+		fieldName, kind := parseMethodName(methodName)
 		if fieldName == "" {
 			continue
 		}
@@ -227,7 +234,8 @@ func genTableGenForMongo(tablepkg *astbasic.PkgBasic, structName string, methods
 		if !ok {
 			continue
 		}
-		if isMap {
+		switch kind {
+		case colMethodMap:
 			sb.WriteString("// Xmap: returns map from field value to *" + structName + "\n")
 			sb.WriteString("func (u " + collectionType + ") " + methodName + "() map[" + fieldType + "]*" + structName + " {\n")
 			sb.WriteString("\tout := make(map[" + fieldType + "]*" + structName + ", len(u))\n")
@@ -237,7 +245,24 @@ func genTableGenForMongo(tablepkg *astbasic.PkgBasic, structName string, methods
 			sb.WriteString("\t\t}\n")
 			sb.WriteString("\t}\n")
 			sb.WriteString("\treturn out\n")
-		} else {
+		case colMethodSet:
+			sb.WriteString("// " + methodName + " collects unique " + fieldName + " values from the collection.\n")
+			sb.WriteString("// It returns them in first-seen order, skipping nil elements.\n")
+			sb.WriteString("func (u " + collectionType + ") " + methodName + "() []" + fieldType + " {\n")
+			sb.WriteString("\tseen := make(map[" + fieldType + "]struct{}, len(u))\n")
+			sb.WriteString("\tout := make([]" + fieldType + ", 0, len(u))\n")
+			sb.WriteString("\tfor _, e := range u {\n")
+			sb.WriteString("\t\tif e == nil {\n")
+			sb.WriteString("\t\t\tcontinue\n")
+			sb.WriteString("\t\t}\n")
+			sb.WriteString("\t\tif _, ok := seen[e." + fieldName + "]; ok {\n")
+			sb.WriteString("\t\t\tcontinue\n")
+			sb.WriteString("\t\t}\n")
+			sb.WriteString("\t\tseen[e." + fieldName + "] = struct{}{}\n")
+			sb.WriteString("\t\tout = append(out, e." + fieldName + ")\n")
+			sb.WriteString("\t}\n")
+			sb.WriteString("\treturn out\n")
+		default:
 			sb.WriteString("// Xs: returns slice of field values (same type as field)\n")
 			sb.WriteString("func (u " + collectionType + ") " + methodName + "() []" + fieldType + " {\n")
 			sb.WriteString("\tout := make([]" + fieldType + ", 0, len(u))\n")

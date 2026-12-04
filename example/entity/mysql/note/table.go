@@ -6,8 +6,8 @@ type NoteBase struct {
 }
 
 // Note is the MySQL note table.
-// tblName and dbVariable select the table and the DAL database field; arrays and maps add list helpers.
-// @gos tblName=note; dbVariable=db; arrays=id,owner_id; maps=id
+// tblName and dbVariable select the table and the DAL database field; arrays, maps, and sets add list helpers.
+// @gos tblName=note; dbVariable=db; arrays=id,owner_id; maps=id; sets=id,owner_id
 type Note struct {
 	ID      int32  `json:"id" gorm:"column:id"`            // 主键
 	OwnerID int32  `json:"ownerId" gorm:"column:owner_id"` // 所属用户

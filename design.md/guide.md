@@ -14,7 +14,7 @@
 |------|------|
 | HTTP / 路由 | URL 绑定、Swagger、filter 绑定（URL / 定义） |
 | 数据层 | entity 自动生成（含注释）、列名生成、常用 DAL、MySQL/Mongo 查询差异屏蔽（`Eq` / `Ne` / `In` / `NotIn` / `Gt` / `Gte` / `Lt` / `Lte` / `Exist`） |
-| 映射与集合 | entity → schema（`FromEntity`）、list / map 辅助方法 |
+| 映射与集合 | entity → schema（`FromEntity`）、list / map / set 辅助方法 |
 | 依赖注入 | 变量生成、自动注入、依赖识别与排序、同类型多对象注入 |
 | RPC | 内部 RPC（prpc / srpc / restrpc）定义与调用 |
 | 前端联动 | 结构体、API 接口与调用函数、常量、table 生成（含注释） |
@@ -42,6 +42,7 @@
 | `entity` | schema 上声明目标实体类型名（同包或可解析），用于生成 `FromEntity` 等；取值为 Go 类型名字符串 |
 | `arrays` | 逗号分隔的 **DB 列名**（非结构体字段名；与 `DbColumnName` / gorm column 对齐）。在 `XxxList` 上为每列生成 `Get<Field>List() []T` |
 | `maps` | 逗号分隔的 DB 列名。在 `XxxList` 上为每列生成 `GetMapBy<Field>() map[T]*Entity` |
+| `sets` | 逗号分隔的 DB 列名。在 `XxxList` 上为每列生成 `Get<Field>Set() []T`，按首次出现顺序返回去重后的列值。列类型必须可作 map key。见 [technical.md](technical.md) |
 | `host` | prpc / srpc / restrpc 客户端：获取 host 的地址函数 |
 | `type` | 类型（见 [type](#33-type)） |
 | `method` | HTTP method（servlet / restrpc） |

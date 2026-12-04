@@ -22,3 +22,21 @@ func (l NoteLogList) GetMapByNoteID() map[int32]*NoteLog {
 	}
 	return data
 }
+
+// GetNoteIDSet collects unique NoteID values from the list.
+// It returns them in first-seen order, skipping nil elements.
+func (l NoteLogList) GetNoteIDSet() []int32 {
+	seen := make(map[int32]struct{}, len(l))
+	data := make([]int32, 0, len(l))
+	for _, item := range l {
+		if item == nil {
+			continue
+		}
+		if _, ok := seen[item.NoteID]; ok {
+			continue
+		}
+		seen[item.NoteID] = struct{}{}
+		data = append(data, item.NoteID)
+	}
+	return data
+}

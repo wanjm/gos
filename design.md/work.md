@@ -1,3 +1,21 @@
+## 2026-12-04 15:25:00
+
+- **Work item:** sets returns a slice
+- **Result:** `Get<Field>Set` returns `[]T` in first-seen order
+- **Docs:** technical.md Entity list helpers; guide.md annotation table; product.md list helpers
+
+## 2026-12-04 15:14:00
+
+- **Work item:** sets annotation
+- **Result:** `sets` on an entity generates `Get<Field>Set() map[T]struct{}` in `list.gen.go`
+- **Docs:** technical.md Entity list helpers; guide.md annotation table; db/design.md table config
+
+## 2026-12-04 15:04:00
+
+- **Work item:** sets annotation design
+- **Result:** `sets` generates `Get<Field>Set() map[T]struct{}` on `XxxList`, parallel to `arrays` and `maps`
+- **Docs:** product.md entity list helpers; technical.md Entity list helpers; guide.md annotation table
+
 ## 2026-11-05 19:51:00
 
 - **Work item:** prpc header stays a developer function

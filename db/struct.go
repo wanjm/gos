@@ -22,15 +22,26 @@ func toCamelCase(s string, useBig bool) string {
 	return strings.Join(parts, "")
 }
 
-// parseMethodName infers field name from method name. "UserIds" -> ("UserId", false), "UserIdMap" -> ("UserId", true).
-func parseMethodName(methodName string) (fieldName string, isMap bool) {
-	if strings.HasSuffix(methodName, "Map") {
-		return methodName[:len(methodName)-3], true
+const (
+	colMethodNone = iota
+	colMethodSlice
+	colMethodMap
+	colMethodSet
+)
+
+// parseMethodName splits a bootstrap collection method name into its field and kind.
+// It recognizes a Set or Map suffix first, then a trailing s for the slice helper.
+func parseMethodName(methodName string) (fieldName string, kind int) {
+	if strings.HasSuffix(methodName, "Set") && len(methodName) > len("Set") {
+		return methodName[:len(methodName)-len("Set")], colMethodSet
+	}
+	if strings.HasSuffix(methodName, "Map") && len(methodName) > len("Map") {
+		return methodName[:len(methodName)-len("Map")], colMethodMap
 	}
 	if strings.HasSuffix(methodName, "s") && len(methodName) > 1 {
-		return methodName[:len(methodName)-1], false
+		return methodName[:len(methodName)-1], colMethodSlice
 	}
-	return "", false
+	return "", colMethodNone
 }
 
 // outputpath 输出路径，会自动输出到entity和dal目录下；

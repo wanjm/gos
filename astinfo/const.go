@@ -35,6 +35,7 @@ const (
 	entityKey     = "entity"
 	arraysKey     = "arrays"
 	mapsKey       = "maps"
+	setsKey       = "sets"
 	Macro         = "macro"
 	//desperate
 	Servlet = "servlet" //用于定义struct是servlet，所以默认groupName是servlets

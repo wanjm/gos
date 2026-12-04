@@ -1,3 +1,18 @@
+## 2026-12-04 15:25:00
+
+1. Get***Set should return an array;
+2. Get***Set should return a slice.;
+
+## 2026-12-04 15:14:00
+
+1. build it;
+2. Build the sets annotation as designed.;
+
+## 2026-12-04 15:04:00
+
+1. in gos, we support arrayKey,mapsKey, i plan to add setKey. please design it;
+2. In gos, we support arrayKey and mapsKey. I plan to add setKey. Please design it.;
+
 ## 2026-11-13 16:56:00
 
 1. remove requireTrace of it;

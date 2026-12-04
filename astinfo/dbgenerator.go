@@ -641,6 +641,9 @@ func genEntityList(class *Struct, file *astbasic.GenedGoFile) {
 	for _, col := range class.Comment.Maps {
 		fieldMap[col] = nil
 	}
+	for _, col := range class.Comment.Sets {
+		fieldMap[col] = nil
+	}
 
 	// 2. Populate map
 	for _, field := range class.Fields {
@@ -661,6 +664,7 @@ func genEntityList(class *Struct, file *astbasic.GenedGoFile) {
 		EntityName string
 		Arrays     []MethodData
 		Maps       []MethodData
+		Sets       []MethodData
 	}
 
 	data := ListData{
@@ -696,6 +700,19 @@ func genEntityList(class *Struct, file *astbasic.GenedGoFile) {
 		})
 	}
 
+	for _, col := range class.Comment.Sets {
+		field := fieldMap[col]
+		if field == nil {
+			log.Printf("Warning: Field %s not found in struct %s for set generation", col, class.StructName)
+			continue
+		}
+		data.Sets = append(data.Sets, MethodData{
+			MethodName: "Get" + field.Name + "Set",
+			FieldType:  field.Type.RefName(file),
+			FieldName:  field.Name,
+		})
+	}
+
 	// 4. Use template
 	tmplText := `
 type {{.ListType}} []*{{.EntityName}}
@@ -716,6 +733,24 @@ func (l {{$.ListType}}) {{.MethodName}}() map[{{.FieldType}}]*{{$.EntityName}} {
 		if item != nil {
 			data[item.{{.FieldName}}] = item
 		}
+	}
+	return data
+}
+{{end}}{{range .Sets}}
+// {{.MethodName}} collects unique {{.FieldName}} values from the list.
+// It returns them in first-seen order, skipping nil elements.
+func (l {{$.ListType}}) {{.MethodName}}() []{{.FieldType}} {
+	seen := make(map[{{.FieldType}}]struct{}, len(l))
+	data := make([]{{.FieldType}}, 0, len(l))
+	for _, item := range l {
+		if item == nil {
+			continue
+		}
+		if _, ok := seen[item.{{.FieldName}}]; ok {
+			continue
+		}
+		seen[item.{{.FieldName}}] = struct{}{}
+		data = append(data, item.{{.FieldName}})
 	}
 	return data
 }
