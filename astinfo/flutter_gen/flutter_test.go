@@ -68,7 +68,7 @@ class SampleDTO extends JSONParameter {
     return {
       "name": name,
       "_id": id,
-      "createdAt": createdAt,
+      "createdAt": createdAt.millisecondsSinceEpoch,
       "status": status.value,
     };
   }
@@ -128,7 +128,7 @@ func TestNewDTOFieldEpochMillisTimeCase(t *testing.T) {
 		DartType:     "DateTime",
 		DefaultValue: "DateTime.fromMillisecondsSinceEpoch(0)",
 		ParseString:  "DateTime.fromMillisecondsSinceEpoch((json['createdAt'] as num? ?? 0).toInt())",
-		ToJsonExpr:   "createdAt",
+		ToJsonExpr:   "createdAt.millisecondsSinceEpoch",
 		Required:     true,
 	})
 }

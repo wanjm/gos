@@ -134,7 +134,7 @@ func GenerateStructFromDDL(tableName, ddl string, tableFile *astbasic.GenedGoFil
 	// QuotedTableName is strconv.Quote(tableName): emit a valid Go string literal even if the DB name contained " or \ (rare).
 	const structTpl = `
 	{{.StructComment}}
-	// @gos tblName={{.TableName}} dbVariable={{.DbVariable}}{{if .Arrays}} arrays={{.Arrays}}{{end}}{{if .Maps}} maps={{.Maps}}{{end}}
+	// @gos tblName={{.TableName}} dbVariable={{.DbVariable}}{{if .Arrays}} arrays={{.Arrays}}{{end}}{{if .Maps}} maps={{.Maps}}{{end}}{{if .Sets}} sets={{.Sets}}{{end}}
 type {{.StructName}} struct {
 {{range .Fields}}
 	{{.Name}} {{.Type}} "json:\"{{.JsonTag}}\" gorm:\"column:{{.GormTag}}\"" // {{.Comment}}
@@ -156,6 +156,7 @@ func ({{.StructName}}) TableName() string {
 
 	arraysStr := strings.Join(tbCfg.Arrays, ",")
 	mapsStr := strings.Join(tbCfg.Maps, ",")
+	setsStr := strings.Join(tbCfg.Sets, ",")
 
 	err = tpl.Execute(&sb, map[string]interface{}{
 		"StructComment":   structComment,
@@ -166,6 +167,7 @@ func ({{.StructName}}) TableName() string {
 		"DbVariable":      dbVariable,
 		"Arrays":          arraysStr,
 		"Maps":            mapsStr,
+		"Sets":            setsStr,
 	})
 	if err != nil {
 		return "", err

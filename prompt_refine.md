@@ -1,3 +1,18 @@
+## 2026-12-04 15:25:00
+
+1. Get***Set should return an array;
+2. Get***Set should return a slice.;
+
+## 2026-12-04 15:14:00
+
+1. build it;
+2. Build the sets annotation as designed.;
+
+## 2026-12-04 15:04:00
+
+1. in gos, we support arrayKey,mapsKey, i plan to add setKey. please design it;
+2. In gos, we support arrayKey and mapsKey. I plan to add setKey. Please design it.;
+
 ## 2026-11-13 16:56:00
 
 1. remove requireTrace of it;
@@ -22,6 +37,10 @@
 
 1. please read guide or the code, add code to show all our feature in example of gos ;
 2. Read the gos guide and source, then add example code that demonstrates every gos feature.;
+## 2026-11-08 21:51:00
+
+1. please write test case for auto  of both generate code and wire to variable;
+2. Write tests for `@gos auto` that check both the generated `initVariable` code and assignment to global variables.;
 
 ## 2026-11-08 17:26:00
 

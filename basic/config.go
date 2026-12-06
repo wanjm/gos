@@ -61,13 +61,15 @@ type DBConfig struct {
 
 // TableCfg 单个表的生成配置
 // Name:     表名或集合名
-// Arrays:   需要为实体集合生成返回数组的方法对应字段列表，例如 ["UserId"]
-// Maps:     需要为实体集合生成返回 Map 的方法对应字段列表，例如 ["UserId"]
+// Arrays:   需要为实体集合生成返回数组的方法对应字段列表，例如 ["id"]
+// Maps:     需要为实体集合生成返回 Map 的方法对应字段列表，例如 ["id"]
+// Sets:     需要为实体集合生成去重集合的方法对应字段列表，例如 ["id"]
 // RecordIds: 在 mongo 中用于抽样文档生成结构体的记录 id 列表
 type TableCfg struct {
 	Name      string   // table name (DB table/collection name)
-	Arrays    []string // e.g. ["UserId"] - generate arrays annotation
-	Maps      []string // e.g. ["UserId"] - generate maps annotation
+	Arrays    []string // DB column names; generate Get<Field>List
+	Maps      []string // DB column names; generate GetMapBy<Field>
+	Sets      []string // DB column names; generate Get<Field>Set
 	RecordIds []string // for Mongo: sample document ObjectID hex strings
 }
 

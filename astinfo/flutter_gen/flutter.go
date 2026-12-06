@@ -312,6 +312,8 @@ func (f *FlutterGen) applyMongoIDCase(dto *DTOField) {
 	dto.ToJsonExpr = "id"
 }
 
+// applyEpochMillisTimeCase maps Unix-millisecond ints to Dart DateTime.
+// It writes millisecondsSinceEpoch so the JSON value stays a number.
 func (f *FlutterGen) applyEpochMillisTimeCase(dto *DTOField) {
 	if dto.DartType != "int" || !jsonKeyEpochMillisTime(dto.JsonKey) {
 		return
@@ -319,7 +321,7 @@ func (f *FlutterGen) applyEpochMillisTimeCase(dto *DTOField) {
 	dto.DartType = "DateTime"
 	dto.DefaultValue = "DateTime.fromMillisecondsSinceEpoch(0)"
 	dto.ParseString = "DateTime.fromMillisecondsSinceEpoch((json['" + dto.JsonKey + "'] as num? ?? 0).toInt())"
-	dto.ToJsonExpr = dto.Name
+	dto.ToJsonExpr = dto.Name + ".millisecondsSinceEpoch"
 }
 
 func (f *FlutterGen) applyEnumCase(dto *DTOField, field *astinfo.Field, mp *astinfo.MainProject) {

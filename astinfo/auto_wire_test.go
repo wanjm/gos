@@ -1,0 +1,283 @@
+package astinfo
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/wanjm/gos/astbasic"
+)
+
+const autoTestMainMod = "example.com/app"
+
+// fakeClientGen stands in for rpc_gen, which imports astinfo and cannot be used here.
+// It returns a fixed &NameStruct{} so tests can check where the rpc client is assigned.
+type fakeClientGen struct{ name string }
+
+func (g *fakeClientGen) GenerateCommon(*GenedFile)             {}
+func (g *fakeClientGen) Generate(*Interface, *GenedFile) error { return nil }
+func (g *fakeClientGen) GetName() string                       { return g.name }
+func (g *fakeClientGen) ConstructExpr(i *Interface, _ *GenedFile) string {
+	return "&" + i.InterfaceName + "Struct{}"
+}
+func (g *fakeClientGen) InitClientVariable(map[*Interface]*VarField, *GenedFile) string {
+	return ""
+}
+
+// newAutoTestPkg builds an empty parsed package for DI tests.
+// It sets the module path and name and allocates the maps collect() reads.
+func newAutoTestPkg(modPath, name string) *Package {
+	pkg := &Package{
+		Structs:   map[string]*Struct{},
+		Types:     map[string]Typer{},
+		GlobalVar: map[string]*VarField{},
+	}
+	pkg.ModPath = modPath
+	pkg.Name = name
+	return pkg
+}
+
+// addStruct registers a struct in pkg, optionally marked @gos auto.
+// It returns the struct so other structs can use it as a field type.
+func addStruct(pkg *Package, name string, auto bool, fields ...*Field) *Struct {
+	st := &Struct{StructName: name, GoSource: &Gosourse{Pkg: pkg}, Fields: fields}
+	st.Comment.AutoGen = auto
+	pkg.Structs[name] = st
+	pkg.Types[name] = st
+	return st
+}
+
+// addClientInterface registers an rpc client interface with the given @gos type.
+// It returns the interface for use as a field or global var type.
+func addClientInterface(pkg *Package, name, clientType string) *Interface {
+	iface := &Interface{InterfaceName: name, GoSource: &Gosourse{Pkg: pkg}}
+	iface.Comment.Type = clientType
+	pkg.Types[name] = iface
+	return iface
+}
+
+// addGlobalVar registers a package-level var, optionally marked @gos auto.
+// It mirrors `var Name Type` with or without the annotation.
+func addGlobalVar(pkg *Package, name string, typer Typer, auto bool) {
+	vf := &VarField{Name: name, Type: typer, GoSource: &Gosourse{Pkg: pkg}}
+	vf.Comment.AutoFill = auto
+	pkg.GlobalVar[name] = vf
+}
+
+// genInitVariable runs DI on pkgs the way genPrepare does and returns the saved gen code.
+// Whitespace is collapsed to single spaces so assertions do not depend on gofmt alignment.
+func genInitVariable(t *testing.T, pkgs ...*Package) string {
+	t.Helper()
+	mp := &MainProject{Packages: map[string]*Package{}}
+	mp.CurrentProject.ModPath = autoTestMainMod
+	for _, pkg := range pkgs {
+		mp.Packages[pkg.ModPath] = pkg
+	}
+	oldProject, oldGens := GlobalProject, clientGens
+	t.Cleanup(func() { GlobalProject, clientGens = oldProject, oldGens })
+	GlobalProject = mp
+	clientGens = []ClientGen{&fakeClientGen{Prpc}, &fakeClientGen{Srpc}, &fakeClientGen{Restrpc}}
+
+	mp.SortDataForGen()
+	mp.InitInitorator()
+	file := astbasic.CreateGenedFile("goservlet_project")
+	file.Pkg = &astbasic.PkgBasic{Name: "gen", FilePath: t.TempDir()}
+	if err := mp.InitManager.Generate(file); err != nil {
+		t.Fatal(err)
+	}
+	file.Save()
+	src, err := os.ReadFile(filepath.Join(file.Pkg.FilePath, "goservlet_project.gen.go"))
+	if os.IsNotExist(err) {
+		return ""
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Join(strings.Fields(string(src)), " ")
+}
+
+// assertNotContains fails when any snippet appears in got.
+func assertNotContains(t *testing.T, got string, unwanted ...string) {
+	t.Helper()
+	for _, w := range unwanted {
+		if strings.Contains(got, w) {
+			t.Errorf("unexpected %q in:\n%s", w, got)
+		}
+	}
+}
+
+// assertOrder fails unless each snippet appears after the previous one.
+func assertOrder(t *testing.T, got string, ordered ...string) {
+	t.Helper()
+	last := -1
+	for _, w := range ordered {
+		i := strings.Index(got, w)
+		if i < 0 || i < last {
+			t.Errorf("%q should come after the previous snippet in:\n%s", w, got)
+			return
+		}
+		last = i
+	}
+}
+
+func TestAutoStructGeneratesInitVariable(t *testing.T) {
+	data := newAutoTestPkg(autoTestMainMod+"/data", "data")
+	dal := addStruct(data, "TokenDal", true)
+	addStruct(data, "TokenManager", true, NewSimpleField(NewPointerType(dal), "TokenDal"))
+	addStruct(data, "Plain", false)
+
+	got := genInitVariable(t, data)
+
+	assertContains(t, got,
+		"__global_data_tokenDal *data.TokenDal",
+		"__global_data_tokenManager *data.TokenManager",
+		"__global_data_tokenDal = &data.TokenDal{",
+		"__global_data_tokenManager = &data.TokenManager{ TokenDal: __global_data_tokenDal, }",
+	)
+	assertOrder(t, got, "__global_data_tokenDal = ", "__global_data_tokenManager = ")
+	assertNotContains(t, got, "__global_data_plain")
+}
+
+func TestAutoStructOutsideMainProject(t *testing.T) {
+	t.Run("skipped without a consumer", func(t *testing.T) {
+		cache := newAutoTestPkg("example.com/lib/cache", "cache")
+		addStruct(cache, "Cache", true)
+
+		got := genInitVariable(t, cache)
+
+		assertNotContains(t, got, "__global_cache_cache")
+	})
+	t.Run("generated when a main-project struct uses it", func(t *testing.T) {
+		cache := newAutoTestPkg("example.com/lib/cache", "cache")
+		c := addStruct(cache, "Cache", true)
+		biz := newAutoTestPkg(autoTestMainMod+"/biz", "biz")
+		addStruct(biz, "Service", true, NewSimpleField(NewPointerType(c), "Cache"))
+
+		got := genInitVariable(t, cache, biz)
+
+		assertContains(t, got,
+			"__global_cache_cache = &cache.Cache{",
+			"__global_biz_service = &biz.Service{ Cache: __global_cache_cache, }",
+		)
+		assertOrder(t, got, "__global_cache_cache = ", "__global_biz_service = ")
+	})
+}
+
+func TestAutoGlobalVarAssignsInstance(t *testing.T) {
+	// newPkgs builds an external @gos auto TokenManager and a main-project filter package.
+	// The filter package keeps one struct so SortDataForGen lists it.
+	newPkgs := func() (*Package, *Package, *Struct) {
+		data := newAutoTestPkg("example.com/lib/data", "data")
+		tm := addStruct(data, "TokenManager", true)
+		filter := newAutoTestPkg(autoTestMainMod+"/filter", "filter")
+		addStruct(filter, "Holder", false)
+		return data, filter, tm
+	}
+
+	t.Run("pointer var gets the instance", func(t *testing.T) {
+		data, filter, tm := newPkgs()
+		addGlobalVar(filter, "GlobalTokenManager", NewPointerType(tm), true)
+
+		got := genInitVariable(t, data, filter)
+
+		assertContains(t, got,
+			"__global_data_tokenManager = &data.TokenManager{",
+			"filter.GlobalTokenManager = __global_data_tokenManager",
+		)
+		assertOrder(t, got, "__global_data_tokenManager = ", "filter.GlobalTokenManager = ")
+	})
+	t.Run("value var gets a dereferenced instance", func(t *testing.T) {
+		data, filter, tm := newPkgs()
+		addGlobalVar(filter, "TokenManagerValue", tm, true)
+
+		got := genInitVariable(t, data, filter)
+
+		assertContains(t, got, "filter.TokenManagerValue = *__global_data_tokenManager")
+	})
+	t.Run("var without auto is not assigned", func(t *testing.T) {
+		data, filter, tm := newPkgs()
+		addGlobalVar(filter, "GlobalTokenManager", NewPointerType(tm), false)
+
+		got := genInitVariable(t, data, filter)
+
+		assertNotContains(t, got, "filter.GlobalTokenManager =", "__global_data_tokenManager")
+	})
+	t.Run("var in a package without structs or initiators", func(t *testing.T) {
+		data := newAutoTestPkg("example.com/lib/data", "data")
+		tm := addStruct(data, "TokenManager", true)
+		holder := newAutoTestPkg(autoTestMainMod+"/holder", "holder")
+		addGlobalVar(holder, "GlobalTokenManager", NewPointerType(tm), true)
+
+		got := genInitVariable(t, data, holder)
+
+		assertContains(t, got, "holder.GlobalTokenManager = __global_data_tokenManager")
+	})
+}
+
+func TestAutoWiresRpcClientInterface(t *testing.T) {
+	// newPrpcPkg mirrors plaso-common-go/prpc: an external prpc interface, a plain struct, and a global var.
+	newPrpcPkg := func(autoVar bool) (*Package, *Interface) {
+		prpc := newAutoTestPkg("example.com/common/prpc", "prpc")
+		iface := addClientInterface(prpc, "Jsinternal", Prpc)
+		addStruct(prpc, "OrgConfig", false)
+		addGlobalVar(prpc, "JsinternalClient", iface, autoVar)
+		return prpc, iface
+	}
+
+	t.Run("auto struct field receives the client", func(t *testing.T) {
+		prpc, iface := newPrpcPkg(false)
+		biz := newAutoTestPkg(autoTestMainMod+"/biz", "biz")
+		addStruct(biz, "CourseBiz", true, NewSimpleField(iface, "Client"))
+
+		got := genInitVariable(t, prpc, biz)
+
+		assertContains(t, got,
+			"__global_prpc_jsinternal prpc.Jsinternal",
+			"__global_prpc_jsinternal = &JsinternalStruct{}",
+			"__global_biz_courseBiz = &biz.CourseBiz{ Client: __global_prpc_jsinternal, }",
+		)
+		assertOrder(t, got, "__global_prpc_jsinternal = ", "__global_biz_courseBiz = ")
+		assertNotContains(t, got, "prpc.JsinternalClient =")
+	})
+	t.Run("auto global var receives the client", func(t *testing.T) {
+		prpc, _ := newPrpcPkg(true)
+
+		got := genInitVariable(t, prpc)
+
+		assertContains(t, got,
+			"__global_prpc_jsinternal = &JsinternalStruct{}",
+			"prpc.JsinternalClient = __global_prpc_jsinternal",
+		)
+	})
+	t.Run("global var without auto and no consumer stays nil", func(t *testing.T) {
+		prpc, _ := newPrpcPkg(false)
+
+		got := genInitVariable(t, prpc)
+
+		assertNotContains(t, got, "__global_prpc_jsinternal", "prpc.JsinternalClient =")
+	})
+	t.Run("srpc interface is wired the same way", func(t *testing.T) {
+		rpc := newAutoTestPkg("example.com/common/rpc", "rpc")
+		iface := addClientInterface(rpc, "BookClient", Srpc)
+		addStruct(rpc, "Req", false)
+		addGlobalVar(rpc, "BookSvc", iface, true)
+
+		got := genInitVariable(t, rpc)
+
+		assertContains(t, got,
+			"__global_rpc_bookClient = &BookClientStruct{}",
+			"rpc.BookSvc = __global_rpc_bookClient",
+		)
+	})
+	t.Run("restrpc interface is not a DI provider", func(t *testing.T) {
+		rest := newAutoTestPkg("example.com/common/rest", "rest")
+		iface := addClientInterface(rest, "Wechat", Restrpc)
+		addStruct(rest, "Req", false)
+		addGlobalVar(rest, "WechatAPI", iface, true)
+
+		got := genInitVariable(t, rest)
+
+		assertNotContains(t, got, "WechatStruct", "rest.WechatAPI =")
+	})
+}

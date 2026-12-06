@@ -21,6 +21,7 @@ type structComment struct {
 	EntityName      string // entity name for FromEntity generation
 	Arrays          []string
 	Maps            []string
+	Sets            []string
 	SwaggerExcluded bool   // swagger=false 时不生成 OpenAPI 文档
 	Folder          string // Apifox 目录；方法未设置 folder 时使用
 	class           *Struct
@@ -85,6 +86,8 @@ func (comment *structComment) dealValuePair(key, value string) {
 		comment.Arrays = strings.Split(value, ",")
 	case mapsKey:
 		comment.Maps = strings.Split(value, ",")
+	case setsKey:
+		comment.Sets = strings.Split(value, ",")
 	case SwaggerKey:
 		if excluded, ok := parseSwaggerFlag(value); ok {
 			comment.SwaggerExcluded = excluded
