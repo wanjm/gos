@@ -4,6 +4,12 @@
 
 实体列表上的列辅助分三种：`arrays` 抽出一列并保留重复与顺序；`maps` 用一列索引整行；`sets` 抽出一列并去重，按首次出现顺序返回切片，用来拼 `IN` 条件。
 
+## Go client export
+
+服务项目可通过 `Generation.GoClient` 向另一个 Go package 导出客户端契约。gos 把所有 servlet 生成带 `type=srpc` 的 interface，把所有 restful 服务生成带 `type=restrpc` 的 interface，并复制签名依赖的 DTO、别名和类型化常量。导出文件只包含定义；目标项目再次运行 gos 后生成实际 HTTP client。
+
+生成器只改写目标目录中的 `gos_client.gen.go`，不改动手写文件。配置与限制见 **[guide.md](guide.md#38-go-client-export)**，实现约束见 **[technical.md](technical.md#go-client-export)**。
+
 完整说明（简介 → 能力概览 → 注解与用法）见 **[guide.md](guide.md)**。
 
 技术结构见 **[technical.md](technical.md)**。

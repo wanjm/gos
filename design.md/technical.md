@@ -57,3 +57,16 @@ prpc interface 的 `header=函数名` 指向开发者写的同包函数 `func(co
 | prpc | JSON array | `{c,o}`，`o` 为 `[error, obj]` | 忽略，任何 status 都解码 body |
 | srpc | JSON object（无参时 body 为 `null`） | `{code,msg,obj}` | 忽略 |
 | restrpc | JSON object；GET/HEAD 为 query | body 即业务对象 | 非 2xx 返回 `*RestError` |
+
+## Go client export
+
+`Generation.GoClient` 启用跨 Go 项目的客户端契约导出。project generator 在 AST 全部解析后收集 `type=servlet` 和 `type=restful` 的 struct：
+
+- servlet 输出 `<StructName>Client` + `type=srpc`，只接受 POST；
+- restful 输出 `<StructName>Client` + `type=restrpc`，保留 HTTP method；
+- method 的 `url` 使用服务级和方法级 URL 的相同 join 规则；
+- interface 只允许 `context.Context`、零或一个 request、零或一个 response、末尾 `error`。
+
+生成器从 method request/response 出发遍历项目内 named type 的 AST 闭包。struct、alias、named scalar、嵌套容器和递归引用复制到目标 package；标准库和第三方 type 保持 import。类型化 const 随对应 type 复制，含 `iota` 时保留完整 const block。不同源 package 的同名 type、未导出的必要 type 和不支持的声明直接报错，不做隐式改名。
+
+输出先在内存构建并经 `go/format` 校验，成功后才替换 `gos_client.gen.go`。排序按源 package、service、method、type，确保重复生成结果稳定。目标项目负责实现配置中 `Host` 指向的表达式，再由已有 RPC interface pipeline 生成 HTTP client。

@@ -248,7 +248,30 @@ if err != nil {
 }
 ```
 
-### 3.8 FromEntity 自动生成
+### 3.8 Go client export
+
+服务项目可以把 servlet / restful 定义导出成另一个 Go package 可消费的 RPC interface：
+
+```toml
+[Generation.GoClient]
+OutPath = "../target-service/api/ntdata"
+Package = "ntdata"
+Host = "GetNTDataHost()"
+```
+
+`OutPath` 为空时不生成。`Host` 是写入 interface `host=` 的 Go 表达式，由目标项目实现。gos 每次完整重写目标目录中的 `gos_client.gen.go`：
+
+- `type=servlet` → `<StructName>Client` + `type=srpc`；
+- `type=restful` → `<StructName>Client` + `type=restrpc`；
+- 自动写入完整 `url`，restrpc 还写入 `method`；
+- 自动复制 request/response 依赖的项目内 DTO、alias、named type 和类型化 const；
+- 不生成 HTTP 实现，不修改目标 package 的手写文件。
+
+目标项目把导出目录纳入自身代码，并运行 gos。已有 RPC interface generator 会读取自动写入的 `// @gos` 注解并生成实际 client。
+
+servlet 导出当前只支持 POST，因为 srpc client 固定发送 POST。interface 签名必须是 `context.Context` 开头，之后至多一个 request，并以零或一个 response 加 `error` 结束。同名 DTO 冲突、必要的未导出 type、非法签名或缺少 `Package` / `Host` 时停止本次导出，旧文件保持不变。
+
+### 3.9 FromEntity 自动生成
 
 schema 上添加 `@gos entity=EntityName` 时，在当前包 `schema.gen.go` 中生成：
 

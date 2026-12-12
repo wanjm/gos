@@ -1,3 +1,12 @@
+## 2026-12-12 22:27:00
+
+1. Go Client Export Product Design
+
+Implement the plan as specified, it is attached for your reference. Do NOT edit the plan file itself.
+
+To-do's from the plan have already been created. Do not create them again. Mark them as in_progress as you work, starting with the first one. Don't stop until you have completed all the to-dos.;
+2. Implement the attached Go Client Export product design without editing the plan file. Use the existing to-dos, mark each one in progress as work begins, and continue until all to-dos are complete.;
+
 ## 2026-12-12 22:01:00
 
 1. 1. update gos now and commit; 2. fix your other suggestions only in the example generated code;;
