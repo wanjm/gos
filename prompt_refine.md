@@ -1,3 +1,8 @@
+## 2026-12-12 13:16:00
+
+1. does restrpc support "GET";
+2. Does restrpc support the HTTP GET method?;
+
 ## 2026-12-04 15:25:00
 
 1. Get***Set should return an array;
