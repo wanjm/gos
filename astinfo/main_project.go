@@ -259,6 +259,7 @@ func (mp *MainProject) genProjectCode() {
 	servletFilename := filepath.Join(genPkg.FilePath, "goservlet_project.gen.go")
 	if !serverManager.HasServers() {
 		_ = os.Remove(servletFilename)
+		_ = os.Remove(filepath.Join(genPkg.FilePath, "build_in_common.gen.go"))
 		return
 	}
 	servletFile := genPkg.NewFile("goservlet_project")
@@ -350,14 +351,21 @@ func prepare() {
 // genVariableBasic generates helpers shared by dependency constructors.
 // It writes getAddr into variable.gen.go so client-only projects remain self-contained.
 func (mp *MainProject) genVariableBasic(file *GenedFile) {
+	traceKey := `"badTraceIdName plase config in Generation TraceKeyMod"`
+	if mp.Cfg.Generation.TraceKey != "" {
+		impt := file.GetImport(astbasic.SimplePackage(mp.Cfg.Generation.TraceKeyMod, "common"))
+		traceKey = fmt.Sprintf("%s.%s{}", impt.Name, mp.Cfg.Generation.TraceKey)
+	}
 	var content strings.Builder
-	content.WriteString(`
+	fmt.Fprintf(&content, `
+var TraceIdNameInContext = %s
+
 // getAddr returns a pointer to a generated dependency value.
 // It supports constructors that require additional pointer depth.
 func getAddr[T any](a T) *T {
 	return &a
 }
-`)
+`, traceKey)
 	file.AddBuilder(&content)
 }
 

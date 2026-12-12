@@ -1,7 +1,6 @@
 package callable_gen
 
 import (
-	"fmt"
 	"strings"
 	"text/template"
 
@@ -11,16 +10,8 @@ import (
 
 var commongened bool
 
-// GenerateBuildInCommon ensures build_in_common.gen.go is generated (includes TraceIdNameInContext, cJSON, etc).
-// Called by rpc_gen when generating rpc clients so they can use TraceIdNameInContext.
-func GenerateBuildInCommon() {
-	generateCommon()
-}
-
 // 定义代码生成模板
 const cJsonTemplate = `
-var TraceIdNameInContext = {{.TraceIdNameInContextValue}}
-
 var validate = validator.New()
 
 
@@ -119,12 +110,11 @@ func generateCommon() {
 
 	// 准备模板数据
 	data := struct {
-		HasResponseKey            bool
-		ImportName                string
-		ResponseKey               string
-		Jsonv2                    bool
-		HasTraceKey               bool
-		TraceIdNameInContextValue string
+		HasResponseKey bool
+		ImportName     string
+		ResponseKey    string
+		Jsonv2         bool
+		HasTraceKey    bool
 	}{}
 
 	if Project.Cfg.Generation.ResponseKey != "" {
@@ -135,10 +125,6 @@ func generateCommon() {
 	}
 	if Project.Cfg.Generation.TraceKey != "" {
 		data.HasTraceKey = true
-		oneImport := file.GetImport(astbasic.SimplePackage(Project.Cfg.Generation.TraceKeyMod, "common"))
-		data.TraceIdNameInContextValue = fmt.Sprintf("%s.%s{}", oneImport.Name, Project.Cfg.Generation.TraceKey)
-	} else {
-		data.TraceIdNameInContextValue = `"badTraceIdName plase config in Generation TraceKeyMod"`
 	}
 	file.GetImport(astbasic.SimplePackage("context", "context"))
 	data.Jsonv2 = Project.Cfg.Generation.Jsonv2

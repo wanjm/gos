@@ -75,8 +75,8 @@ prpc interface 的 `header=函数名` 指向开发者写的同包函数 `func(co
 
 依赖变量和 HTTP server runtime 分开生成：
 
-- `variable.gen.go`：全局依赖变量、`initVariable`、变量查询 map、`Prepare` 和 dependency constructor helper；
+- `variable.gen.go`：trace context key、全局依赖变量、`initVariable`、变量查询 map、`Prepare` 和 dependency constructor helper；
 - `goservlet_project.gen.go`：`Run` / `Start`、server config、router registry 和 server-only `prepare`；
 - RPC client 实现继续写入各自的 `rpc_client_*.gen.go`。
 
-`ServerManager` 没有收集到 server group 时不生成 `goservlet_project.gen.go`，并删除同名旧生成文件。这样只有 srpc/prpc/restrpc interface 的项目不会依赖 Gin server runtime，但仍可调用 `Prepare` 初始化 client。
+`ServerManager` 没有收集到 server group 时不生成 `goservlet_project.gen.go` / `build_in_common.gen.go`，并删除同名旧生成文件。trace context key 位于 `variable.gen.go`，RPC common 不再为了该 key 触发 servlet common。这样只有 srpc/prpc/restrpc interface 的项目不会依赖 Gin server runtime，但仍可调用 `Prepare` 初始化 client。

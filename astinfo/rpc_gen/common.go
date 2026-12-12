@@ -6,7 +6,6 @@ import (
 
 	"github.com/wanjm/gos/astbasic"
 	"github.com/wanjm/gos/astinfo"
-	"github.com/wanjm/gos/astinfo/callable_gen"
 )
 
 var rpcCommonGenerated bool
@@ -18,9 +17,6 @@ func GenRpcCommon() {
 		return
 	}
 	rpcCommonGenerated = true
-
-	// Ensure build_in_common (with TraceIdNameInContext) is generated first
-	callable_gen.GenerateBuildInCommon()
 
 	file := astinfo.CreateGenedFile("rpc_common")
 	file.GetImport(astbasic.SimplePackage("context", "context"))

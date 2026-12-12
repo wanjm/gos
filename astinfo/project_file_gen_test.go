@@ -39,18 +39,21 @@ func TestGenProjectCodeSkipsServletFileWithoutServers(t *testing.T) {
 	if err := os.MkdirAll(genDir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	stale := filepath.Join(genDir, "goservlet_project.gen.go")
-	if err := os.WriteFile(stale, []byte("stale"), 0644); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"goservlet_project.gen.go", "build_in_common.gen.go"} {
+		if err := os.WriteFile(filepath.Join(genDir, name), []byte("stale"), 0644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	project := newProjectFileTestProject(t, root, false)
 	project.genProjectCode()
 
-	if _, err := os.Stat(stale); !os.IsNotExist(err) {
-		t.Fatalf("goservlet_project.gen.go still exists: %v", err)
+	for _, name := range []string{"goservlet_project.gen.go", "build_in_common.gen.go"} {
+		if _, err := os.Stat(filepath.Join(genDir, name)); !os.IsNotExist(err) {
+			t.Fatalf("%s still exists: %v", name, err)
+		}
 	}
 	variable := readProjectFileTestOutput(t, genDir, "variable.gen.go")
-	for _, expected := range []string{"func getAddr", "func Prepare()", "func prepareVariable()"} {
+	for _, expected := range []string{"TraceIdNameInContext", "func getAddr", "func Prepare()", "func prepareVariable()"} {
 		if !strings.Contains(variable, expected) {
 			t.Errorf("variable.gen.go does not contain %q:\n%s", expected, variable)
 		}
