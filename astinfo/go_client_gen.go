@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/wanjm/gos/astbasic"
 	"github.com/wanjm/gos/basic"
 )
 
@@ -25,7 +26,7 @@ const goClientFileName = "gos_client.gen.go"
 type GoClientGen struct{}
 
 // NewGoClientGen creates the project-level Go client exporter.
-// It returns a stateless generator configured through Generation.GoClient.
+// It returns a stateless generator configured through Generation.GoPath.
 func NewGoClientGen() *GoClientGen {
 	return &GoClientGen{}
 }
@@ -41,18 +42,17 @@ func (g *GoClientGen) GenerateCode(mp *MainProject) {
 // generate validates, renders, and atomically writes one client contract file.
 // It keeps all work in memory until formatting succeeds.
 func (g *GoClientGen) generate(mp *MainProject) error {
-	cfg := mp.Cfg.Generation.GoClient
-	if strings.TrimSpace(cfg.OutPath) == "" {
+	outDir := strings.TrimSpace(mp.Cfg.Generation.GoPath)
+	if outDir == "" {
 		return nil
 	}
-	if !validPackageName(cfg.Package) {
-		return fmt.Errorf("Generation.GoClient.Package %q is not a valid Go package name", cfg.Package)
+	outDir = filepath.Clean(outDir)
+	packageName := filepath.Base(outDir)
+	if !validPackageName(packageName) {
+		return fmt.Errorf("Generation.GoPath base name %q is not a valid Go package name", packageName)
 	}
-	if strings.TrimSpace(cfg.Host) == "" {
-		return fmt.Errorf("Generation.GoClient.Host is required when OutPath is set")
-	}
-
-	exporter, err := newGoClientExporter(mp, cfg.Package, cfg.Host)
+	host := "Get" + astbasic.Capitalize(packageName) + "Host()"
+	exporter, err := newGoClientExporter(mp, packageName, host)
 	if err != nil {
 		return err
 	}
@@ -60,7 +60,6 @@ func (g *GoClientGen) generate(mp *MainProject) error {
 	if err != nil {
 		return err
 	}
-	outDir := cfg.OutPath
 	if !filepath.IsAbs(outDir) {
 		outDir = filepath.Join(basic.Argument.SourcePath, outDir)
 	}

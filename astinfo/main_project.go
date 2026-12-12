@@ -212,10 +212,7 @@ ParseProjects = ["github.com/wanjm/common"]
 #PermissionCheckFunc="CheckPermission"
 #PermissionCheckMod="gitlab.plaso.cn/nt/nt-common/filter"
 #PermissionDeniedCode=11
-#[Generation.GoClient]
-#OutPath="../target-service/api/source"
-#Package="source"
-#Host="GetSourceHost()"
+#GoPath="../target-service/api/source"
 ## DBConfig配置（切片类型，使用[[ ]]表示数组元素）
 ##[[DBConfig]]
 #DSN="user:passwd@tcp(dbhost:3306)/dbname?charset=utf8mb4&parseTime=True&loc=Local" in private file"

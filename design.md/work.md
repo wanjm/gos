@@ -1,3 +1,10 @@
+## 2026-12-12 22:48:00
+
+- **Work item:** simplify Go client output configuration
+- **Result:** `Generation.GoPath` now derives the output package and `Get<Package>Host()` annotation
+- **Docs:** product.md Go client export; technical.md Go client export; guide.md 3.8
+- **Commit:** simplify Go client output configuration
+
 ## 2026-12-12 22:40:00
 
 - **Work item:** verify Go client export

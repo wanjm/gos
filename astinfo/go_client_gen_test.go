@@ -14,7 +14,7 @@ import (
 // It generates twice, compiles the target package, and reparses the annotations.
 func TestGoClientGenExportsContracts(t *testing.T) {
 	sourceRoot := t.TempDir()
-	targetRoot := t.TempDir()
+	targetRoot := filepath.Join(t.TempDir(), "client")
 	writeTestFile(t, sourceRoot, "go.mod", "module example.com/source\n\ngo 1.24\n")
 	writeTestFile(t, sourceRoot, "shared/meta.go", `package shared
 
@@ -84,11 +84,7 @@ func (s *OrderService) Find(ctx context.Context, req *Request) (*Response, error
 `)
 
 	cfg := &basic.Config{}
-	cfg.Generation.GoClient = basic.GoClientCfg{
-		OutPath: targetRoot,
-		Package: "client",
-		Host:    "GetSourceHost()",
-	}
+	cfg.Generation.GoPath = targetRoot
 	project := parseGoClientTestProject(t, sourceRoot, cfg)
 	generator := NewGoClientGen()
 	if err := generator.generate(project); err != nil {
@@ -141,9 +137,9 @@ func (s *OrderService) Find(ctx context.Context, req *Request) (*Response, error
 		"`json:\"next,omitempty\"`",
 		"Meta  Meta",
 		"`json:\"meta\"`",
-		"// @gos type=srpc; host=GetSourceHost()",
+		"// @gos type=srpc; host=GetClientHost()",
 		`// @gos url="/books/get"`,
-		"// @gos type=restrpc; host=GetSourceHost()",
+		"// @gos type=restrpc; host=GetClientHost()",
 		`// @gos url="/orders/:id"; method=GET`,
 		"Get(ctx context.Context, req *Request) (*Response, error)",
 		"Ping(ctx context.Context) error",
@@ -159,7 +155,7 @@ func (s *OrderService) Find(ctx context.Context, req *Request) (*Response, error
 	writeTestFile(t, targetRoot, "go.mod", "module example.com/target\n\ngo 1.24\n")
 	writeTestFile(t, targetRoot, "host.go", `package client
 
-func GetSourceHost() string { return "http://source.internal" }
+func GetClientHost() string { return "http://source.internal" }
 `)
 	command := exec.Command("go", "test", "./...")
 	command.Dir = targetRoot
@@ -187,24 +183,16 @@ func GetSourceHost() string { return "http://source.internal" }
 // It also proves that failed generation preserves the previous generated file.
 func TestGoClientGenRejectsInvalidContracts(t *testing.T) {
 	tests := []struct {
-		name        string
-		source      string
-		wantError   string
-		packageName string
-		host        string
+		name      string
+		source    string
+		wantError string
+		pathBase  string
 	}{
 		{
-			name:        "invalid package",
-			source:      validGoClientService,
-			wantError:   "not a valid Go package name",
-			packageName: "bad-name",
-			host:        "GetHost()",
-		},
-		{
-			name:        "missing host",
-			source:      validGoClientService,
-			wantError:   "Host is required",
-			packageName: "client",
+			name:      "invalid package",
+			source:    validGoClientService,
+			wantError: "not a valid Go package name",
+			pathBase:  "bad-name",
 		},
 		{
 			name: "non post servlet",
@@ -215,9 +203,8 @@ type Service struct{}
 // @gos url="/get"; method=GET
 func (s *Service) Get(ctx context.Context) error { return nil }
 `,
-			wantError:   "supports POST only",
-			packageName: "client",
-			host:        "GetHost()",
+			wantError: "supports POST only",
+			pathBase:  "client",
 		},
 		{
 			name: "malformed signature",
@@ -227,9 +214,8 @@ type Service struct{}
 // @gos url="/get"
 func (s *Service) Get(name string) error { return nil }
 `,
-			wantError:   "first parameter must be context.Context",
-			packageName: "client",
-			host:        "GetHost()",
+			wantError: "first parameter must be context.Context",
+			pathBase:  "client",
 		},
 		{
 			name: "unexported required type",
@@ -242,25 +228,20 @@ type Service struct{}
 // @gos url="/get"
 func (s *Service) Get(ctx context.Context, req *Request) error { return nil }
 `,
-			wantError:   "required type hidden must be exported",
-			packageName: "client",
-			host:        "GetHost()",
+			wantError: "required type hidden must be exported",
+			pathBase:  "client",
 		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			sourceRoot := t.TempDir()
-			targetRoot := t.TempDir()
+			targetRoot := filepath.Join(t.TempDir(), test.pathBase)
 			writeTestFile(t, sourceRoot, "go.mod", "module example.com/source\n\ngo 1.24\n")
 			writeTestFile(t, sourceRoot, "api/service.go", test.source)
 			sentinel := []byte("previous generated content\n")
 			writeTestFile(t, targetRoot, goClientFileName, string(sentinel))
 			cfg := &basic.Config{}
-			cfg.Generation.GoClient = basic.GoClientCfg{
-				OutPath: targetRoot,
-				Package: test.packageName,
-				Host:    test.host,
-			}
+			cfg.Generation.GoPath = targetRoot
 			project := parseGoClientTestProject(t, sourceRoot, cfg)
 			err := NewGoClientGen().generate(project)
 			if err == nil || !strings.Contains(err.Error(), test.wantError) {
@@ -289,7 +270,7 @@ func (s *Service) Get(ctx context.Context) error { return nil }
 // It reports both source identities and leaves target API choices explicit.
 func TestGoClientGenRejectsTypeCollisions(t *testing.T) {
 	sourceRoot := t.TempDir()
-	targetRoot := t.TempDir()
+	targetRoot := filepath.Join(t.TempDir(), "client")
 	writeTestFile(t, sourceRoot, "go.mod", "module example.com/source\n\ngo 1.24\n")
 	writeTestFile(t, sourceRoot, "one/type.go", "package one\ntype Request struct { One string }\n")
 	writeTestFile(t, sourceRoot, "two/type.go", "package two\ntype Request struct { Two string }\n")
@@ -307,7 +288,7 @@ func (s *Service) One(ctx context.Context, req *one.Request) error { return nil 
 func (s *Service) Two(ctx context.Context, req *two.Request) error { return nil }
 `)
 	cfg := &basic.Config{}
-	cfg.Generation.GoClient = basic.GoClientCfg{OutPath: targetRoot, Package: "client", Host: "GetHost()"}
+	cfg.Generation.GoPath = targetRoot
 	project := parseGoClientTestProject(t, sourceRoot, cfg)
 	err := NewGoClientGen().generate(project)
 	if err == nil || !strings.Contains(err.Error(), "target type Request collides") {

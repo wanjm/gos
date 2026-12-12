@@ -39,7 +39,7 @@ const (
 
 // BookServiceClient calls the exported BookService endpoints.
 // It exposes generated definitions for the target project's RPC client generator.
-// @gos type=srpc; host=GetSourceHost()
+// @gos type=srpc; host=GetClientHost()
 type BookServiceClient interface {
 	// Get calls the /books/get endpoint.
 	// It sends the declared request and returns the endpoint response.
@@ -53,7 +53,7 @@ type BookServiceClient interface {
 
 // OrderServiceClient calls the exported OrderService endpoints.
 // It exposes generated definitions for the target project's RPC client generator.
-// @gos type=restrpc; host=GetSourceHost()
+// @gos type=restrpc; host=GetClientHost()
 type OrderServiceClient interface {
 	// Find calls the /orders/:id endpoint.
 	// It sends the declared request and returns the endpoint response.

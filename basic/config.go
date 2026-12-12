@@ -16,14 +16,6 @@ type OrderFieldCfg struct {
 	Direction string
 }
 
-// GoClientCfg configures export of Go RPC client contracts.
-// It writes annotated interfaces and their DTO closure into one target package.
-type GoClientCfg struct {
-	OutPath string // target directory; empty disables Go client export
-	Package string // package clause used by the generated file
-	Host    string // expression copied to the generated @gos host annotation
-}
-
 type Generation struct {
 	// Version is the minimum gos version required by this project (e.g. "0.5.9").
 	// Empty means no check. If greater than the running gos version, gos exits.
@@ -52,7 +44,7 @@ type Generation struct {
 	// For each table, the first Field that exists on the entity is used.
 	// If Direction is empty on index >= 1, index 0's Direction is reused.
 	DefaultOrders []OrderFieldCfg
-	GoClient      GoClientCfg
+	GoPath        string // Go client output directory; package and host are derived from its base name
 }
 type Config struct {
 	InitMain   string // 改为字符串类型，存储模块名称

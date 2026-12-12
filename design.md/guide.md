@@ -253,13 +253,11 @@ if err != nil {
 服务项目可以把 servlet / restful 定义导出成另一个 Go package 可消费的 RPC interface：
 
 ```toml
-[Generation.GoClient]
-OutPath = "../target-service/api/ntdata"
-Package = "ntdata"
-Host = "GetNTDataHost()"
+[Generation]
+GoPath = "../target-service/api/ntdata"
 ```
 
-`OutPath` 为空时不生成。`Host` 是写入 interface `host=` 的 Go 表达式，由目标项目实现。gos 每次完整重写目标目录中的 `gos_client.gen.go`：
+`GoPath` 为空时不生成。package 名自动取路径 basename；上例是 `ntdata`。host 表达式自动生成为 `GetNtdataHost()`，由目标项目实现。gos 每次完整重写目标目录中的 `gos_client.gen.go`：
 
 - `type=servlet` → `<StructName>Client` + `type=srpc`；
 - `type=restful` → `<StructName>Client` + `type=restrpc`；
@@ -269,7 +267,7 @@ Host = "GetNTDataHost()"
 
 目标项目把导出目录纳入自身代码，并运行 gos。已有 RPC interface generator 会读取自动写入的 `// @gos` 注解并生成实际 client。
 
-servlet 导出当前只支持 POST，因为 srpc client 固定发送 POST。interface 签名必须是 `context.Context` 开头，之后至多一个 request，并以零或一个 response 加 `error` 结束。同名 DTO 冲突、必要的未导出 type、非法签名或缺少 `Package` / `Host` 时停止本次导出，旧文件保持不变。
+servlet 导出当前只支持 POST，因为 srpc client 固定发送 POST。interface 签名必须是 `context.Context` 开头，之后至多一个 request，并以零或一个 response 加 `error` 结束。路径 basename 不是合法 package 名、同名 DTO 冲突、必要的未导出 type 或非法签名时停止本次导出，旧文件保持不变。
 
 ### 3.9 FromEntity 自动生成
 
