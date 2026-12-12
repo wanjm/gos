@@ -360,6 +360,8 @@ func (mp *MainProject) genVariableBasic(file *GenedFile) {
 	fmt.Fprintf(&content, `
 var TraceIdNameInContext = %s
 
+const TraceId = "TraceId"
+
 // getAddr returns a pointer to a generated dependency value.
 // It supports constructors that require additional pointer depth.
 func getAddr[T any](a T) *T {
@@ -497,7 +499,6 @@ func createServer(config Config) *http.Server {
 	}
 	return srv
 }
-		const TraceId = "TraceId"
 	`)
 
 	file.AddBuilder(&content)
