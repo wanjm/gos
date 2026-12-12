@@ -132,6 +132,7 @@ func genServlet(project *astinfo.MainProject) {
 	astinfo.RegisterProjectGenerator(flutter_gen.NewFlutterGen())
 	astinfo.RegisterProjectGenerator(js_gen.NewJsGen())
 	astinfo.RegisterProjectGenerator(ts_gen.NewTsGen())
+	astinfo.RegisterProjectGenerator(astinfo.NewGoClientGen())
 	astinfo.RegisterClientGen(&rpcgen.PrpcGen{}, &rpcgen.SrpcGen{}, &rpcgen.RestrpcGen{})
 
 	// 移除原来的判断，因为现在InitMain直接存储模块名称
