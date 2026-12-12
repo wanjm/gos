@@ -256,18 +256,14 @@ func (mp *MainProject) genProjectCode() {
 	serverManager := mp.genVariableCode(variableFile)
 	variableFile.Save()
 
-	servletFilename := filepath.Join(genPkg.FilePath, "goservlet_project.gen.go")
-	if !serverManager.HasServers() {
-		_ = os.Remove(servletFilename)
-		_ = os.Remove(filepath.Join(genPkg.FilePath, "build_in_common.gen.go"))
-		return
+	if serverManager.HasServers() {
+		servletFile := genPkg.NewFile("goservlet_project")
+		servletFile.GetImport(astbasic.SimplePackage("github.com/gin-gonic/gin", "gin"))
+		mp.genBasicCode(servletFile)
+		serverManager.Generate(servletFile)
+		mp.genServerPrepare(servletFile)
+		servletFile.Save()
 	}
-	servletFile := genPkg.NewFile("goservlet_project")
-	servletFile.GetImport(astbasic.SimplePackage("github.com/gin-gonic/gin", "gin"))
-	mp.genBasicCode(servletFile)
-	serverManager.Generate(servletFile)
-	mp.genServerPrepare(servletFile)
-	servletFile.Save()
 }
 func (mp *MainProject) SortDataForGen() {
 	var pkgNames []string
