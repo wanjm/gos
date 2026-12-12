@@ -33,7 +33,11 @@ func (r *RestrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile)
 func (r *RestrpcGen) genRpcClientCode(file *astinfo.GenedFile, structName string, method *astinfo.InterfaceField) {
 	const clientTemplate = `
 func (receiver *{{.StructName}}) {{.MethodName}}(ctx context.Context, {{.Params}}) ({{.Results}}) {
-	err = receiver.client.SendRequest(ctx, "{{.HttpMethod}}", {{.Url}}, {{.RequestArg}}, {{.ResultArg}})
+	{{if .UsesQuery}}path, err := receiver.client.calcUrl(ctx, {{.Url}}, {{.RequestArg}})
+	if err != nil {
+		return
+	}
+	err = receiver.client.SendRequest(ctx, "{{.HttpMethod}}", path, nil, {{.ResultArg}}){{else}}err = receiver.client.SendRequest(ctx, "{{.HttpMethod}}", {{.Url}}, {{.RequestArg}}, {{.ResultArg}}){{end}}
 	return
 }
 `
@@ -52,11 +56,13 @@ func (receiver *{{.StructName}}) {{.MethodName}}(ctx context.Context, {{.Params}
 		ResultArg  string
 		Url        string
 		HttpMethod string
+		UsesQuery  bool
 	}{
 		StructName: structName,
 		MethodName: method.Name,
 		Url:        method.Comment.Url,
 		HttpMethod: httpMethod,
+		UsesQuery:  httpMethod == "GET" || httpMethod == "HEAD",
 	}
 
 	var args []string
@@ -110,11 +116,13 @@ func (r *RestrpcGen) GenerateCommon(file *astinfo.GenedFile) {
 	}
 	GenRpcCommon()
 	restrpcGenerated = true
+	file.GetImport(astbasic.SimplePackage("bytes", "bytes"))
+	file.GetImport(astbasic.SimplePackage("context", "context"))
 	file.GetImport(astbasic.SimplePackage("encoding/json", "json"))
 	file.GetImport(astbasic.SimplePackage("fmt", "fmt"))
+	file.GetImport(astbasic.SimplePackage("io", "io"))
 	file.GetImport(astbasic.SimplePackage("net/http", "http"))
 	file.GetImport(astbasic.SimplePackage("net/url", "url"))
-	file.GetImport(astbasic.SimplePackage("context", "context"))
 	file.GetImport(astbasic.SimplePackage("strings", "strings"))
 	var content strings.Builder
 	content.WriteString(`
@@ -151,34 +159,45 @@ type RestrpcClient struct {
 	RestfulClient
 }
 
-// SendRequest calls a RESTful method through RestfulClient.
-// It turns a non-2xx status into *RestError and decodes a 2xx body into result.
-func (client *RestrpcClient) SendRequest(ctx context.Context, method, name string, parameter any, result any) error {
+// calcUrl appends parameter fields to the restrpc path as a query string.
+// A nil parameter returns name unchanged.
+func (client *RestrpcClient) calcUrl(ctx context.Context, name string, parameter any) (string, error) {
 	path := name
-	var request any
-	if method == http.MethodGet || method == http.MethodHead {
-		if parameter != nil {
-			query, qerr := restrpcEncodeQuery(parameter)
-			if qerr != nil {
-				client.rpcLogger.LogError(ctx, client.Prefix+name, qerr.Error())
-				return qerr
-			}
-			if query != "" {
-				if strings.Contains(client.Prefix+name, "?") {
-					path = name + "&" + query
-				} else {
-					path = name + "?" + query
-				}
+	if parameter != nil {
+		query, qerr := restrpcEncodeQuery(parameter)
+		if qerr != nil {
+			client.rpcLogger.LogError(ctx, client.Prefix+name, qerr.Error())
+			return "", qerr
+		}
+		if query != "" {
+			if strings.Contains(client.Prefix+name, "?") {
+				path = name + "&" + query
+			} else {
+				path = name + "?" + query
 			}
 		}
-	} else {
-		request = parameter
 	}
-	status, responseBody, err := client.Exchange(ctx, method, path, request)
+	return path, nil
+}
+
+// SendRequest calls a RESTful method through RestfulClient.
+// It turns a non-2xx status into *RestError and decodes a 2xx body into result. GET and HEAD send no body; the caller passes a path from calcUrl.
+func (client *RestrpcClient) SendRequest(ctx context.Context, method, name string, parameter any, result any) error {
+	var request io.Reader
+	if method != http.MethodGet && method != http.MethodHead {
+		raw, merr := client.marshalRequest(parameter)
+		if merr != nil {
+			return merr
+		}
+		if raw != nil {
+			request = bytes.NewReader(raw)
+		}
+	}
+	status, responseBody, err := client.Exchange(ctx, method, name, request, nil)
 	if err != nil {
 		return err
 	}
-	reqURL := client.Prefix + path
+	reqURL := client.Prefix + name
 	if status < 200 || status >= 300 {
 		restErr := &RestError{
 			StatusCode: status,

@@ -1,3 +1,38 @@
+## 2026-12-12 22:01:00
+
+1. 1. update gos now and commit; 2. fix your other suggestions only in the example generated code;;
+2. 1. Update gos to generate `NewRequestWithContext` and commit that change. 2. Apply the remaining agreed improvements only to the example-generated code;
+
+## 2026-12-12 22:00:00
+
+1. 1. prpc and srpc must return json,so there is no error; 2. use NewRequestWithContext 3. only update exmaple geneated code first;;
+2. 1. PRPC and SRPC must return JSON, so do not change their decoding behavior. 2. Use `NewRequestWithContext`. 3. Update only the example-generated code first;
+
+## 2026-12-12 21:57:00
+
+1. please review the generated, are there any optimization suggestions?;
+2. Please review the generated RPC code and suggest any worthwhile optimizations;
+
+## 2026-12-12 21:48:00
+
+1. in previouse changes, *.gen.go is updated, please change code of gos to make it gen the code as i optimized in example/*.gen.go;
+2. In the previous changes, the generated `*.gen.go` files were optimized manually. Update gos's generator so it produces the same optimized code shown in `example/gen/*.gen.go`;
+
+## 2026-12-12 17:25:00
+
+1. 1. calcUrl no need to check method, just do it; 2. move log out of SendRequest of RestrpcClient, add it to prpcClient and srpcClient; 3. setContent type in prpcClient and srpcClient;
+2. 1. Do not check the HTTP method in calcUrl; always append the query. 2. Move request logging out of RestrpcClient.SendRequest and add it to PrpcClient and SrpcClient. 3. Set Content-Type in PrpcClient and SrpcClient.;
+
+## 2026-12-12 13:37:00
+
+1. let's rearch Exchange, change request to be io.Reader; 1. split only the @gos/example/gen/rpc_common.gen.go 47~55 to a new function and let it be called in SendReuest of rpccient and srpcclient; 2. add a new method calcUrl , whose code is from line 52 to 66; 3. when generate code of interface, call mehod calcUrl as needed; modify the code of gen code of example first, if ok, let change the code of gos to generate this;
+2. Refactor Exchange so its request parameter is an io.Reader. 1. Extract only lines 47–55 of gos/example/gen/rpc_common.gen.go into a new function, and call it from SendRequest in the prpc client and the srpc client. 2. Add a method calcUrl using lines 52–66 of gos/example/gen/rpc_client_restrpc.gen.go. 3. When generating interface client methods, call calcUrl when needed. Change the example generated code first; if that looks right, change gos so it generates this form.;
+
+## 2026-12-12 13:18:00
+
+1. what is the generated code like? is thre test cases in example?;
+2. What does the generated restrpc code look like? Are there test cases in the example?;
+
 ## 2026-12-12 13:16:00
 
 1. does restrpc support "GET";

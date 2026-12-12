@@ -6,6 +6,7 @@ import (
 	context "context"
 	json "encoding/json"
 	biz "github.com/wan_jm/servlet_example/biz"
+	http "net/http"
 )
 
 // SrpcError is the JSON body of an srpc call.
@@ -33,9 +34,18 @@ type SrpcClient struct {
 }
 
 // SendRequest calls a servlet-style method through RestfulClient.
-// It posts the request object and decodes {code,msg,obj} from the body for any HTTP status.
+// It posts the request object, logs the JSON body, sets Content-Type, and decodes {code,msg,obj} from the body for any HTTP status.
 func (client *SrpcClient) SendRequest(ctx context.Context, name string, parameter any, result any) error {
-	_, responseBody, err := client.Exchange(ctx, "POST", name, parameter)
+	reqURL := client.Prefix + name
+	raw, err := client.marshalRequest(parameter)
+	if err != nil {
+		client.rpcLogger.LogError(ctx, reqURL, err.Error())
+		return err
+	}
+	client.rpcLogger.LogRequest(ctx, reqURL, string(raw))
+	_, responseBody, err := client.Exchange(ctx, "POST", name, bytes.NewReader(raw), func(req *http.Request) {
+		req.Header.Set("Content-Type", "application/json")
+	})
 	if err != nil {
 		return err
 	}

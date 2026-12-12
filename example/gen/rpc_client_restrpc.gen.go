@@ -2,10 +2,12 @@
 package gen
 
 import (
+	bytes "bytes"
 	context "context"
 	json "encoding/json"
 	fmt "fmt"
 	biz "github.com/wan_jm/servlet_example/biz"
+	io "io"
 	http "net/http"
 	url "net/url"
 	strings "strings"
@@ -44,34 +46,45 @@ type RestrpcClient struct {
 	RestfulClient
 }
 
-// SendRequest calls a RESTful method through RestfulClient.
-// It turns a non-2xx status into *RestError and decodes a 2xx body into result.
-func (client *RestrpcClient) SendRequest(ctx context.Context, method, name string, parameter any, result any) error {
+// calcUrl appends parameter fields to the restrpc path as a query string.
+// A nil parameter returns name unchanged.
+func (client *RestrpcClient) calcUrl(ctx context.Context, name string, parameter any) (string, error) {
 	path := name
-	var request any
-	if method == http.MethodGet || method == http.MethodHead {
-		if parameter != nil {
-			query, qerr := restrpcEncodeQuery(parameter)
-			if qerr != nil {
-				client.rpcLogger.LogError(ctx, client.Prefix+name, qerr.Error())
-				return qerr
-			}
-			if query != "" {
-				if strings.Contains(client.Prefix+name, "?") {
-					path = name + "&" + query
-				} else {
-					path = name + "?" + query
-				}
+	if parameter != nil {
+		query, qerr := restrpcEncodeQuery(parameter)
+		if qerr != nil {
+			client.rpcLogger.LogError(ctx, client.Prefix+name, qerr.Error())
+			return "", qerr
+		}
+		if query != "" {
+			if strings.Contains(client.Prefix+name, "?") {
+				path = name + "&" + query
+			} else {
+				path = name + "?" + query
 			}
 		}
-	} else {
-		request = parameter
 	}
-	status, responseBody, err := client.Exchange(ctx, method, path, request)
+	return path, nil
+}
+
+// SendRequest calls a RESTful method through RestfulClient.
+// It turns a non-2xx status into *RestError and decodes a 2xx body into result. GET and HEAD send no body; the caller passes a path from calcUrl.
+func (client *RestrpcClient) SendRequest(ctx context.Context, method, name string, parameter any, result any) error {
+	var request io.Reader
+	if method != http.MethodGet && method != http.MethodHead {
+		raw, merr := client.marshalRequest(parameter)
+		if merr != nil {
+			return merr
+		}
+		if raw != nil {
+			request = bytes.NewReader(raw)
+		}
+	}
+	status, responseBody, err := client.Exchange(ctx, method, name, request, nil)
 	if err != nil {
 		return err
 	}
-	reqURL := client.Prefix + path
+	reqURL := client.Prefix + name
 	if status < 200 || status >= 300 {
 		restErr := &RestError{
 			StatusCode: status,
@@ -114,7 +127,11 @@ type OrderClientStruct struct {
 }
 
 func (receiver *OrderClientStruct) GetOrder(ctx context.Context, req *biz.GetOrderRequest) (obj *biz.GetOrderResponse, err error) {
-	err = receiver.client.SendRequest(ctx, "GET", "/order/get", req, &obj)
+	path, err := receiver.client.calcUrl(ctx, "/order/get", req)
+	if err != nil {
+		return
+	}
+	err = receiver.client.SendRequest(ctx, "GET", path, nil, &obj)
 	return
 }
 

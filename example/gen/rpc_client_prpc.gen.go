@@ -7,6 +7,7 @@ import (
 	json "encoding/json"
 	errors "errors"
 	biz "github.com/wan_jm/servlet_example/biz"
+	http "net/http"
 )
 
 type PrpcClient struct {
@@ -14,9 +15,18 @@ type PrpcClient struct {
 }
 
 // SendRequest calls a prpc method through RestfulClient.
-// It posts the argument array and decodes {c,o} from the body for any HTTP status.
+// It posts the argument array, logs the JSON body, sets Content-Type, and decodes {c,o} from the body for any HTTP status.
 func (client *PrpcClient) SendRequest(ctx context.Context, name string, array []any) RpcResult {
-	_, responseBody, err := client.Exchange(ctx, "POST", name, array)
+	reqURL := client.Prefix + name
+	raw, err := client.marshalRequest(array)
+	if err != nil {
+		client.rpcLogger.LogError(ctx, reqURL, err.Error())
+		return RpcResult{C: 1, O: [2]any{&Error{Message: "send request failed"}, &json.RawMessage{}}}
+	}
+	client.rpcLogger.LogRequest(ctx, reqURL, string(raw))
+	_, responseBody, err := client.Exchange(ctx, "POST", name, bytes.NewReader(raw), func(req *http.Request) {
+		req.Header.Set("Content-Type", "application/json")
+	})
 	if err != nil {
 		return RpcResult{C: 1, O: [2]any{&Error{Message: "send request failed"}, &json.RawMessage{}}}
 	}
