@@ -1,3 +1,8 @@
+## 2026-12-12 23:00:00
+
+1. extract initVariable and globalVariagble and Prepare from goservlet_projectr.gen.go to  varaialbe.gen.go , and geneate goservlet_project.gen.go when needed, when there is no server api, don't generate it;;
+2. Move `initVariable`, generated global variables, and `Prepare` from `goservlet_project.gen.go` into `variable.gen.go`. Generate `goservlet_project.gen.go` only when server APIs exist;;
+
 ## 2026-12-12 22:27:00
 
 1. Go Client Export Product Design

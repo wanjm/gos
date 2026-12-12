@@ -1,3 +1,10 @@
+## 2026-12-12 23:00:00
+
+- **Work item:** split variable and server project output
+- **Result:** dependency initialization moved to `variable.gen.go`; server runtime is omitted when no server APIs exist
+- **Docs:** product.md Go client export; technical.md Generated project files; guide.md 3.8
+- **Commit:** separate variable wiring from server runtime
+
 ## 2026-12-12 22:48:00
 
 - **Work item:** simplify Go client output configuration

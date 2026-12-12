@@ -81,13 +81,13 @@ func genInitVariable(t *testing.T, pkgs ...*Package) string {
 
 	mp.SortDataForGen()
 	mp.InitInitorator()
-	file := astbasic.CreateGenedFile("goservlet_project")
+	file := astbasic.CreateGenedFile("variable")
 	file.Pkg = &astbasic.PkgBasic{Name: "gen", FilePath: t.TempDir()}
 	if err := mp.InitManager.Generate(file); err != nil {
 		t.Fatal(err)
 	}
 	file.Save()
-	src, err := os.ReadFile(filepath.Join(file.Pkg.FilePath, "goservlet_project.gen.go"))
+	src, err := os.ReadFile(filepath.Join(file.Pkg.FilePath, "variable.gen.go"))
 	if os.IsNotExist(err) {
 		return ""
 	}

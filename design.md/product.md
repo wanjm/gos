@@ -10,6 +10,8 @@
 
 生成器只改写目标目录中的 `gos_client.gen.go`，不改动手写文件。配置与限制见 **[guide.md](guide.md#38-go-client-export)**，实现约束见 **[technical.md](technical.md#go-client-export)**。
 
+客户端项目仍会得到 `variable.gen.go`，用于初始化 RPC client 和其它依赖。只有项目声明 server API 时才生成 `goservlet_project.gen.go`，避免纯客户端引入未使用的 HTTP server runtime。
+
 完整说明（简介 → 能力概览 → 注解与用法）见 **[guide.md](guide.md)**。
 
 技术结构见 **[technical.md](technical.md)**。

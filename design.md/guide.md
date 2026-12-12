@@ -269,6 +269,8 @@ GoPath = "../target-service/api/ntdata"
 
 servlet 导出当前只支持 POST，因为 srpc client 固定发送 POST。interface 签名必须是 `context.Context` 开头，之后至多一个 request，并以零或一个 response 加 `error` 结束。路径 basename 不是合法 package 名、同名 DTO 冲突、必要的未导出 type 或非法签名时停止本次导出，旧文件保持不变。
 
+纯 RPC client 项目运行 gos 后会生成 `variable.gen.go` 和 RPC client 文件，但不会生成 `goservlet_project.gen.go`。`Prepare()` 位于 `variable.gen.go`；项目声明 servlet / restful / prpc server API 时才生成 HTTP server runtime。
+
 ### 3.9 FromEntity 自动生成
 
 schema 上添加 `@gos entity=EntityName` 时，在当前包 `schema.gen.go` 中生成：

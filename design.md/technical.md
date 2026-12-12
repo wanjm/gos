@@ -70,3 +70,13 @@ prpc interface 的 `header=函数名` 指向开发者写的同包函数 `func(co
 生成器从 method request/response 出发遍历项目内 named type 的 AST 闭包。struct、alias、named scalar、嵌套容器和递归引用复制到目标 package；标准库和第三方 type 保持 import。类型化 const 随对应 type 复制，含 `iota` 时保留完整 const block。不同源 package 的同名 type、未导出的必要 type 和不支持的声明直接报错，不做隐式改名。
 
 输出先在内存构建并经 `go/format` 校验，成功后才替换 `gos_client.gen.go`。排序按源 package、service、method、type，确保重复生成结果稳定。目标项目负责实现派生出的 host 函数，再由已有 RPC interface pipeline 生成 HTTP client。
+
+## Generated project files
+
+依赖变量和 HTTP server runtime 分开生成：
+
+- `variable.gen.go`：全局依赖变量、`initVariable`、变量查询 map、`Prepare` 和 dependency constructor helper；
+- `goservlet_project.gen.go`：`Run` / `Start`、server config、router registry 和 server-only `prepare`；
+- RPC client 实现继续写入各自的 `rpc_client_*.gen.go`。
+
+`ServerManager` 没有收集到 server group 时不生成 `goservlet_project.gen.go`，并删除同名旧生成文件。这样只有 srpc/prpc/restrpc interface 的项目不会依赖 Gin server runtime，但仍可调用 `Prepare` 初始化 client。
