@@ -494,6 +494,17 @@ func (e *goClientExporter) collectTypedConstants() error {
 		}
 		for _, rawSpec := range item.decl.Specs {
 			spec := rawSpec.(*ast.ValueSpec)
+			for _, name := range spec.Names {
+				if name.Name == "_" {
+					continue
+				}
+				key := item.source.pkgPath + ".const." + name.Name
+				if previous, exists := e.targetNames[name.Name]; exists && previous != key {
+					return fmt.Errorf("target identifier %s collides between %s and %s", name.Name, previous, key)
+				}
+				e.targetNames[name.Name] = key
+				e.reservedNames[name.Name] = true
+			}
 			if spec.Type != nil {
 				if err := e.collectExpr(spec.Type, item.source, nil); err != nil {
 					return fmt.Errorf("%s const type: %w", item.source.filename, err)
@@ -646,7 +657,7 @@ func (e *goClientExporter) writeType(body *strings.Builder, decl *goClientTypeDe
 		if err != nil {
 			return err
 		}
-		text, err := printNode(fields)
+		text, err := printFieldList(fields, "[", "]")
 		if err != nil {
 			return err
 		}
@@ -780,16 +791,13 @@ func (e *goClientExporter) renderMethodSignature(method *Method) (string, error)
 	if err != nil {
 		return "", err
 	}
-	paramText, err := printNode(params)
+	paramText, err := printFieldList(params, "(", ")")
 	if err != nil {
 		return "", err
 	}
-	resultText, err := printNode(results)
+	resultText, err := printFieldList(results, "(", ")")
 	if err != nil {
 		return "", err
-	}
-	if len(results.List) == 1 && len(results.List[0].Names) == 0 {
-		return paramText + " " + resultText, nil
 	}
 	return paramText + " " + resultText, nil
 }
@@ -1141,6 +1149,37 @@ func printNode(node any) (string, error) {
 	if err := printer.Fprint(&output, token.NewFileSet(), node); err != nil {
 		return "", err
 	}
+	return output.String(), nil
+}
+
+// printFieldList renders parameters, results, or generic type parameters.
+// It handles ast.FieldList explicitly because go/printer accepts only its fields.
+func printFieldList(fields *ast.FieldList, open, close string) (string, error) {
+	if fields == nil {
+		return "", nil
+	}
+	var output strings.Builder
+	output.WriteString(open)
+	for index, field := range fields.List {
+		if index > 0 {
+			output.WriteString(", ")
+		}
+		for nameIndex, name := range field.Names {
+			if nameIndex > 0 {
+				output.WriteString(", ")
+			}
+			output.WriteString(name.Name)
+		}
+		if len(field.Names) > 0 {
+			output.WriteString(" ")
+		}
+		text, err := printNode(field.Type)
+		if err != nil {
+			return "", err
+		}
+		output.WriteString(text)
+	}
+	output.WriteString(close)
 	return output.String(), nil
 }
 

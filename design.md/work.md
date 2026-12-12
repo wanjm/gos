@@ -1,3 +1,31 @@
+## 2026-12-12 22:40:00
+
+- **Work item:** verify Go client export
+- **Result:** golden, validation, idempotency, compile, and annotation reparse coverage added
+- **Docs:** product.md Go client export; technical.md Go client export; guide.md 3.8
+- **Commit:** verify generated Go client contracts
+
+## 2026-12-12 22:35:00
+
+- **Work item:** generate Go RPC interfaces
+- **Result:** the project pipeline now exports annotated srpc/restrpc interfaces atomically
+- **Docs:** product.md Go client export; technical.md Go client export; guide.md 3.8
+- **Commit:** 047c3b9 run Go client export with project generators
+
+## 2026-12-12 22:33:00
+
+- **Work item:** export Go DTO contract
+- **Result:** project-local DTO closures and typed enum constants are copied into a standalone target package
+- **Docs:** product.md Go client export; technical.md Go client export; guide.md 3.8
+- **Commit:** 3e53b91 export self-contained Go client DTO contracts
+
+## 2026-12-12 22:29:00
+
+- **Work item:** define Go client export
+- **Result:** Generation.GoClient and its product, technical, and usage contract are documented
+- **Docs:** product.md Go client export; technical.md Go client export; guide.md 3.8
+- **Commit:** 0cbf6d9 define Go client export contract
+
 ## 2026-12-12 12:05:00
 
 - **Work item:** restrpc enters dependency injection
