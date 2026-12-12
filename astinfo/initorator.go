@@ -323,7 +323,7 @@ func (g *rpcClientGenerator) GetInfo() string {
 	return "rpc client " + g.iface.IDName()
 }
 
-// collectRpcClients registers one provider for each prpc or srpc interface.
+// collectRpcClients registers one provider for each prpc, srpc, or restrpc interface.
 // The provider is keyed by the interface type so fields and globals of that type can wire it.
 func (im *InitManager) collectRpcClients(dependNode []*DependNode, waiting VariableMap) []*DependNode {
 	pkgNames := make([]string, 0, len(im.project.Packages))
@@ -343,7 +343,7 @@ func (im *InitManager) collectRpcClients(dependNode []*DependNode, waiting Varia
 			if !ok {
 				continue
 			}
-			if iface.Comment.Type != Prpc && iface.Comment.Type != Srpc {
+			if iface.Comment.Type != Prpc && iface.Comment.Type != Srpc && iface.Comment.Type != Restrpc {
 				continue
 			}
 			node := waiting.addVGenerator(&rpcClientGenerator{iface: iface})
@@ -374,7 +374,7 @@ func (im *InitManager) isMainProject(modPath string) bool {
 }
 
 // collectAutofillVars finds package-level vars annotated with @gos auto.
-// A prpc or srpc interface variable is assigned only when it has that annotation.
+// A prpc, srpc, or restrpc interface variable is assigned only when it has that annotation.
 func (im *InitManager) collectAutofillVars() []*VarField {
 	p := im.project
 	var result []*VarField

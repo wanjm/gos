@@ -117,11 +117,11 @@ if !filter.CheckPermission(c, user_permission.PermissionGroupUser, user_permissi
 
 检测函数签名为 `func(ctx context.Context, <copied args>) bool`（传入的是 `*gin.Context`）。未配置 Func/Mod、找不到导出 const、或同名包不唯一且都声明了该 const 时 gos 退出。未加包前缀的 ident 不支持（会落在 `gen` 包）。
 
-### 3.6 prpc / srpc 客户端注入
+### 3.6 prpc / srpc / restrpc 客户端注入
 
-`type=prpc` 或 `type=srpc` 的 interface 会生成 `XxxStruct`，并作为该 interface 的 DI 实例，在 `initVariable` 里构造。生成不再依赖包级变量。
+`type=prpc`、`type=srpc` 或 `type=restrpc` 的 interface 会生成 `XxxStruct`，并作为该 interface 的 DI 实例，在 `initVariable` 里构造。生成不再依赖包级变量。
 
-1. interface：`type=prpc` 或 `type=srpc`；`host` 为 base URL 字面量，或同包内返回 host 的函数调用
+1. interface：`type=prpc`、`type=srpc` 或 `type=restrpc`；`host` 为 base URL 字面量，或同包内返回 host 的函数调用
 2. srpc 每个方法：`url` 为相对路径（拼到 `host` 后）；签名 `(ctx, req) (resp, error)`。prpc 方法见 [prpc header](#362-prpc-header)
 3. 其它 struct 的**导出字段**类型是该 interface 时，自动注入这个客户端
 4. 包级变量要拿到同一实例时，在 var 上加 `// @gos auto`。没有 `auto` 的全局变量不会被赋值
@@ -153,7 +153,7 @@ func (b *BookBiz) Load(ctx context.Context, id int64) (*GetBookResponse, error) 
 var BookSvc BookClient
 ```
 
-prpc interface 的注入方式相同：导出字段自动注入；包级变量只在带 `// @gos auto` 时被赋值。
+prpc、restrpc interface 的注入方式相同：导出字段自动注入；包级变量只在带 `// @gos auto` 时被赋值。
 
 同一 srpc interface 要打多个 host 时，再声明工厂变量。变量名必须是「该 interface 某个全局变量名 + `WithPrefix`」。gos 在 `initSrpcClient` 里给这个函数赋值；每次调用返回新客户端。作为名字前缀的那个全局变量本身，只在有 `// @gos auto` 时被赋值。
 
@@ -209,7 +209,7 @@ type Jsinternal interface {
 
 ### 3.7 restrpc
 
-定义 **interface + 全局 var**：gos 生成 `XxxStruct` 实现与 `initRestrpcClient`。
+注入方式与 [prpc / srpc](#36-prpc--srpc--restrpc-客户端注入) 相同：导出字段自动注入，包级变量需要 `// @gos auto`。
 
 与 srpc 的差异：
 
@@ -232,6 +232,7 @@ type OrderClient interface {
 	CreateOrder(ctx context.Context, req *CreateOrderRequest) (*CreateOrderResponse, error)
 }
 
+// @gos auto
 var OrderSvc OrderClient
 ```
 

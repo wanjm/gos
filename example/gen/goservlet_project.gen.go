@@ -153,6 +153,7 @@ var (
 	__global_biz_helloRequest *biz.HelloRequest
 	__global_biz_internal     *biz.Internal
 	__global_biz_noteInner    *biz.NoteInner
+	__global_biz_orderClient  biz.OrderClient
 	__global_biz_store        *biz.Store
 	__global_biz_tokenClient  biz.TokenClient
 	__global_biz_userRestful  *biz.UserRestful
@@ -205,6 +206,14 @@ func initVariable() {
 			},
 		},
 	}
+	__global_biz_orderClient = &OrderClientStruct{
+		client: RestrpcClient{
+			RestfulClient: RestfulClient{
+				Prefix:    biz.GetOrderHost(),
+				rpcLogger: &rpclogger,
+			},
+		},
+	}
 	__global_biz_tokenClient = &TokenClientStruct{
 		client: PrpcClient{
 			RestfulClient: RestfulClient{
@@ -220,6 +229,7 @@ func initVariable() {
 		Book:  __global_biz_bookClient,
 	}
 	biz.BookSvc = __global_biz_bookClient
+	biz.OrderSvc = __global_biz_orderClient
 	biz.SharedClock = __global_biz_clock
 	biz.TokenSvc = __global_biz_tokenClient
 }
@@ -275,6 +285,8 @@ func prepareVariable() {
 	typeValue[reflect.TypeOf(__global_biz_internal)] = __global_biz_internal
 
 	typeValue[reflect.TypeOf(__global_biz_noteInner)] = __global_biz_noteInner
+
+	typeValue[reflect.TypeOf(__global_biz_orderClient)] = __global_biz_orderClient
 
 	typeValue[reflect.TypeOf(__global_biz_store)] = __global_biz_store
 
@@ -350,7 +362,6 @@ type ExtraInfo interface {
 func Prepare() {
 	//from mp.InitFuncs4All
 	initVariable()
-	initRestrpcClient()
 	initSrpcClient()
 
 	prepareVariable()

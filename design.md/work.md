@@ -1,3 +1,10 @@
+## 2026-12-12 12:05:00
+
+- **Work item:** restrpc enters dependency injection
+- **Result:** restrpc interfaces are wired like prpc and srpc; package globals need `// @gos auto`
+- **Docs:** technical.md RPC clients; guide.md 3.6 and 3.7
+- **Commit:** wire restrpc clients through the same dependency injection as prpc and srpc
+
 ## 2026-12-04 15:25:00
 
 - **Work item:** sets returns a slice

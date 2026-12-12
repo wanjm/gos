@@ -270,7 +270,7 @@ func TestAutoWiresRpcClientInterface(t *testing.T) {
 			"rpc.BookSvc = __global_rpc_bookClient",
 		)
 	})
-	t.Run("restrpc interface is not a DI provider", func(t *testing.T) {
+	t.Run("restrpc interface is wired the same way", func(t *testing.T) {
 		rest := newAutoTestPkg("example.com/common/rest", "rest")
 		iface := addClientInterface(rest, "Wechat", Restrpc)
 		addStruct(rest, "Req", false)
@@ -278,6 +278,9 @@ func TestAutoWiresRpcClientInterface(t *testing.T) {
 
 		got := genInitVariable(t, rest)
 
-		assertNotContains(t, got, "WechatStruct", "rest.WechatAPI =")
+		assertContains(t, got,
+			"__global_rest_wechat = &WechatStruct{}",
+			"rest.WechatAPI = __global_rest_wechat",
+		)
 	})
 }

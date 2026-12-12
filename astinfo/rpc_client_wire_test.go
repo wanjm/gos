@@ -53,17 +53,22 @@ func TestCollectRpcClientWiresInterfaceField(t *testing.T) {
 	}}
 	nodes, waiting := im.collect()
 
-	var clientNode, bizNode *DependNode
+	var clientNode, restNode, bizNode *DependNode
 	for _, node := range nodes {
-		switch node.Generator.(type) {
+		switch g := node.Generator.(type) {
 		case *rpcClientGenerator:
-			if clientNode != nil {
-				t.Fatal("restrpc must not be registered as a wire provider")
+			if g.iface == iface {
+				clientNode = node
 			}
-			clientNode = node
+			if g.iface == rest {
+				restNode = node
+			}
 		case *Struct:
 			bizNode = node
 		}
+	}
+	if restNode == nil {
+		t.Fatal("restrpc must be registered as a wire provider")
 	}
 	if clientNode == nil || bizNode == nil {
 		t.Fatalf("client=%v biz=%v", clientNode, bizNode)

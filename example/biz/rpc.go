@@ -120,5 +120,6 @@ var BookSvc BookClient
 
 var BookSvcWithPrefix func(prefix string) BookClient
 
-// OrderSvc is assigned by the restrpc initializer. restrpc globals do not need auto.
+// OrderSvc is filled from the generated restrpc client because it is marked auto.
+// @gos auto
 var OrderSvc OrderClient

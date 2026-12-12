@@ -122,18 +122,3 @@ func (receiver *OrderClientStruct) CreateOrder(ctx context.Context, req *biz.Cre
 	err = receiver.client.SendRequest(ctx, "POST", "/order/create", req, &obj)
 	return
 }
-
-func initRestrpcClient() {
-
-	var rpclogger defaultRpcLogger
-
-	biz.OrderSvc = &OrderClientStruct{
-		client: RestrpcClient{
-			RestfulClient: RestfulClient{
-				Prefix:    biz.GetOrderHost(),
-				rpcLogger: &rpclogger,
-			},
-		},
-	}
-
-}

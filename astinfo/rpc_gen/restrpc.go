@@ -2,7 +2,6 @@ package rpcgen
 
 import (
 	"fmt"
-	"log"
 	"strings"
 	"text/template"
 
@@ -234,75 +233,8 @@ func (r *RestrpcGen) ConstructExpr(iface *astinfo.Interface, file *astinfo.Gened
 	}`, iface.InterfaceName, host)
 }
 
-func (r *RestrpcGen) InitClientVariable(rpcClientVar map[*astinfo.Interface]*astinfo.VarField, file *astinfo.GenedFile) string {
-	rpcClientTpl := `
-func initRestrpcClient() {
-	{{if .HasLogger}}
-	var rpclogger {{.LoggerImport}}.{{.LoggerKey}}
-	{{else}}
-	var rpclogger defaultRpcLogger
-	{{end}}
-
-	{{range .RpcFields}}
-	{{.ImportName}}.{{.FieldName}} = &{{.TypeName}}Struct{
-		client: RestrpcClient{
-			RestfulClient: RestfulClient{
-				Prefix: {{.Host}},
-				rpcLogger: &rpclogger,
-			},
-		},
-	}
-	{{end}}
-}
-	`
-	generationCfg := astinfo.GlobalProject.Cfg.Generation
-	type RpcFieldData struct {
-		ImportName string
-		FieldName  string
-		TypeName   string
-		Host       string
-	}
-
-	data := struct {
-		HasLogger    bool
-		LoggerImport string
-		LoggerKey    string
-		RpcFields    []RpcFieldData
-	}{
-		HasLogger: generationCfg.RpcLoggerKey != "",
-	}
-
-	if data.HasLogger {
-		data.LoggerImport = file.GetImport(astbasic.SimplePackage(generationCfg.RpcLoggerMod, "xx")).Name
-		data.LoggerKey = generationCfg.RpcLoggerKey
-	}
-
-	for iface, field := range rpcClientVar {
-		impt := file.GetImport(&iface.GoSource.Pkg.PkgBasic)
-		host := iface.Comment.Host
-
-		if !strings.HasPrefix(host, `"`) {
-			host = impt.Name + "." + host
-		}
-
-		data.RpcFields = append(data.RpcFields, RpcFieldData{
-			ImportName: impt.Name,
-			FieldName:  field.Name,
-			TypeName:   iface.InterfaceName,
-			Host:       host,
-		})
-	}
-
-	tpl, err := template.New("restrpcClientInit").Parse(rpcClientTpl)
-	if err != nil {
-		log.Fatalf("Failed to parse restrpc client template: %v", err)
-	}
-
-	var content strings.Builder
-	if err := tpl.Execute(&content, data); err != nil {
-		log.Fatalf("Failed to execute restrpc client template: %v", err)
-	}
-
-	file.AddBuilder(&content)
-	return "initRestrpcClient"
+// InitClientVariable no longer assigns a package global for restrpc.
+// The client value is produced by ConstructExpr inside initVariable.
+func (r *RestrpcGen) InitClientVariable(map[*astinfo.Interface]*astinfo.VarField, *astinfo.GenedFile) string {
+	return ""
 }
