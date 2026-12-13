@@ -265,18 +265,36 @@ func (mp *MainProject) genProjectCode() {
 		servletFile.Save()
 	}
 }
+
+// packageParticipatesInGen reports whether a package can contribute generated DI code.
+// It is true when the package has an initiator, a struct, or a @gos auto global variable.
+func packageParticipatesInGen(pkg *Package) bool {
+	if len(pkg.Initiator) > 0 || len(pkg.Structs) > 0 {
+		return true
+	}
+	for _, vf := range pkg.GlobalVar {
+		if vf != nil && vf.Comment.AutoFill {
+			return true
+		}
+	}
+	return false
+}
+
+// SortDataForGen records packages and struct names used by later generation passes.
+// It keeps a package that only declares a @gos auto global, so that variable can be filled.
 func (mp *MainProject) SortDataForGen() {
 	var pkgNames []string
 	for _, pkg := range mp.Packages {
-		if len(pkg.Initiator) > 0 || len(pkg.Structs) > 0 {
-			pkgNames = append(pkgNames, pkg.ModPath)
-			var strcutNames []string
-			for _, class := range pkg.Structs {
-				strcutNames = append(strcutNames, class.StructName)
-			}
-			sort.Strings(strcutNames)
-			pkg.SortedStructNames = strcutNames
+		if !packageParticipatesInGen(pkg) {
+			continue
 		}
+		pkgNames = append(pkgNames, pkg.ModPath)
+		var strcutNames []string
+		for _, class := range pkg.Structs {
+			strcutNames = append(strcutNames, class.StructName)
+		}
+		sort.Strings(strcutNames)
+		pkg.SortedStructNames = strcutNames
 	}
 	sort.Strings(pkgNames)
 	mp.SortedPacakgeNames = pkgNames

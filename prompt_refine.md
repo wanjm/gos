@@ -1,3 +1,8 @@
+## 2026-12-13 21:18:00
+
+1. how to fix this;
+2. Fix the last `TestAutoGlobalVarAssignsInstance` case so a package that only has a `@gos auto` global variable is still included in generation.;
+
 ## 2026-12-13 10:59:00
 
 1. show me the reason why the last test case of    TestAutoGlobalVarAssignsInstance  failed, do we supported it?;
