@@ -1,3 +1,8 @@
+## 2026-12-13 21:26:00
+
+1. then we add all the pacakges;
+2. Add every parsed package to `SortedPackageNames`.;
+
 ## 2026-12-13 21:22:00
 
 1. can i add all pkg to SortedPackageNames, why should some be filtered;

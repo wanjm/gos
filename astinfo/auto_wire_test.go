@@ -219,10 +219,10 @@ func TestAutoStructOutsideMainProject(t *testing.T) {
 //	type TokenManager struct{}
 //
 //	package filter // example.com/app/filter
-//	type Holder struct{} // keeps this package in SortDataForGen
+//	type Holder struct{}
 func TestAutoGlobalVarAssignsInstance(t *testing.T) {
 	// newPkgs builds an external @gos auto TokenManager and a main-project filter package.
-	// The filter package keeps one struct so SortDataForGen lists it.
+	// Holder is unmarked, so it is not wired.
 	newPkgs := func() (*Package, *Package, *Struct) {
 		data := newAutoTestPkg("example.com/lib/data", "data")
 		tm := addStruct(data, "TokenManager", true)
