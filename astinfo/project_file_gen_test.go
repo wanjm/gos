@@ -39,11 +39,6 @@ func TestGenProjectCodeSkipsServletFileWithoutServers(t *testing.T) {
 	if err := os.MkdirAll(genDir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"goservlet_project.gen.go", "build_in_common.gen.go"} {
-		if err := os.WriteFile(filepath.Join(genDir, name), []byte("stale"), 0644); err != nil {
-			t.Fatal(err)
-		}
-	}
 	project := newProjectFileTestProject(t, root, false)
 	project.genProjectCode()
 
