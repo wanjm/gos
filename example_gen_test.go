@@ -6,13 +6,11 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
-
-	"github.com/wanjm/gos/astinfo"
-	"github.com/wanjm/gos/basic"
 )
 
 // TestExampleGenMatchesCommitted regenerates the example through the production pipeline.
@@ -28,34 +26,11 @@ func TestExampleGenMatchesCommitted(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	oldCfg := basic.Cfg
-	oldArgument := basic.Argument
-	oldProject := astinfo.GlobalProject
-	oldGenerators := astinfo.SaveGenerators()
-	t.Cleanup(func() {
-		basic.Cfg = oldCfg
-		basic.Argument = oldArgument
-		astinfo.GlobalProject = oldProject
-		astinfo.RestoreGenerators(oldGenerators)
-		if err := os.Chdir(repoRoot); err != nil {
-			t.Errorf("restore working directory: %v", err)
-		}
-	})
-
-	if err := os.Chdir(tempExample); err != nil {
-		t.Fatal(err)
+	command := exec.Command("go", "run", ".", "-p", tempExample)
+	command.Dir = repoRoot
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("generate temporary example: %v\n%s", err, output)
 	}
-	basic.Argument.SourcePath = tempExample
-	basic.Argument.DBName = ""
-	basic.Argument.GoMod = ""
-	basic.Cfg = basic.Config{}
-	basic.Cfg.Load()
-
-	project := astinfo.CreateProject(tempExample, &basic.Cfg)
-	if err := project.CurrentProject.ParseModule(); err != nil {
-		t.Fatal(err)
-	}
-	genServlet(project)
 
 	expected, err := collectExampleGeneratedFiles(sourceExample)
 	if err != nil {

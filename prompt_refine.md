@@ -1,3 +1,8 @@
+## 2026-12-13 23:13:00
+
+1. why change the code, we just need to add test case;
+2. Keep the example regression isolated to test code; do not modify production code solely to support the test.;
+
 ## 2026-12-13 22:58:00
 
 1. ok,build the code;

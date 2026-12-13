@@ -118,8 +118,6 @@ func genDbData(dbnames string) {
 func genServlet(project *astinfo.MainProject) {
 	// 先解析-> 产生dal -> 产生注入；
 	// 此时有个问题，产生的dal不会被解析，所以注入会报错；
-	callable_gen.BeginProjectGeneration()
-	rpcgen.BeginProjectGeneration()
 	err := project.Parse()
 	if err != nil {
 		fmt.Printf("parse project failed with %s", err.Error())

@@ -10,15 +10,6 @@ import (
 
 var rpcCommonGenerated bool
 
-// BeginProjectGeneration resets RPC common output for a new project run.
-// It allows repeated generation in one process while deduplicating within each run.
-func BeginProjectGeneration() {
-	rpcCommonGenerated = false
-	generated = false
-	srpcGenerated = false
-	restrpcGenerated = false
-}
-
 // GenRpcCommon generates shared rpc infrastructure into rpc_common.gen.go.
 // It writes the logger and RestfulClient.Exchange, which prpc, srpc, and restrpc call.
 func GenRpcCommon() {

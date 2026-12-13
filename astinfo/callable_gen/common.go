@@ -10,14 +10,6 @@ import (
 
 var commongened bool
 
-// BeginProjectGeneration resets callable common output for a new project run.
-// It allows repeated generation in one process while deduplicating within each run.
-func BeginProjectGeneration() {
-	commongened = false
-	errorCodeGen = false
-	rawCommonGenerated = false
-}
-
 // 定义代码生成模板
 const cJsonTemplate = `
 var validate = validator.New()
