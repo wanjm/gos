@@ -20,8 +20,8 @@ import "testing"
 //	// @gos auto
 //	type CourseBiz struct{ Client prpc.Jsinternal }
 //
-// SortedPacakgeNames in this fixture lists only biz. collect walks every package for RPC
-// interfaces, while collectAutofillVars reads only SortedPacakgeNames.
+// SortDataForGen puts every parsed package into SortedPacakgeNames.
+// collect walks those packages for RPC interfaces, and collectAutofillVars reads the same list.
 //
 // Expected after collect and initParent:
 //

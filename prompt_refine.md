@@ -1,3 +1,8 @@
+## 2026-12-13 22:00:00
+
+1. so how to fix it?;
+2. Fix `TestCollectRpcClientWiresInterfaceField` so `collectAutofillVars` can see the prpc package.;
+
 ## 2026-12-13 21:43:00
 
 1. add comments for TestCollectRpcClientWiresInterfaceField; what is the input and output of the test code;
