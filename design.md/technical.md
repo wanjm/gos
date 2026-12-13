@@ -80,3 +80,5 @@ prpc interface 的 `header=函数名` 指向开发者写的同包函数 `func(co
 - RPC client 实现继续写入各自的 `rpc_client_*.gen.go`。
 
 `ServerManager` 没有收集到 server group 时不生成 `goservlet_project.gen.go` / `build_in_common.gen.go`，并删除同名旧生成文件。trace context key 位于 `variable.gen.go`，RPC common 不再为了该 key 触发 servlet common。这样只有 srpc/prpc/restrpc interface 的项目不会依赖 Gin server runtime，但仍可调用 `Prepare` 初始化 client。
+
+`example` 的手写源码是生成结果的黄金样本。比对步骤见 [example 生成回归](example-gen-test.md)。
