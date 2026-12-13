@@ -1,3 +1,8 @@
+## 2026-12-13 10:39:00
+
+1. please add comments for each test cases;
+2. Add a comment to each test case.;
+
 ## 2026-12-13 09:59:00
 
 1. please explain to what does TestAutoGlobalVarAssignsInstance do, what did it test, and use this for example and show me how to write test code; answer in chinese;
