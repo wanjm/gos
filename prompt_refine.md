@@ -1,3 +1,8 @@
+## 2026-12-13 21:22:00
+
+1. can i add all pkg to SortedPackageNames, why should some be filtered;
+2. Can every package be added to `SortedPackageNames`, and why are some packages filtered out?;
+
 ## 2026-12-13 21:18:00
 
 1. how to fix this;
