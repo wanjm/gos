@@ -1,3 +1,9 @@
+## 2026-12-13 09:48:00
+
+1. gos is almost written by AI viber coding, how can i control it , make sure it is still goes the direction as i expected, and the code     and the data struct is still as i wanted.
+what can i do to make sure it is correct;;
+2. gos was written almost entirely through AI-assisted vibe coding. How can I keep it aligned with my intended direction and ensure the generated code and data structures remain correct?;
+
 ## 2026-12-12 23:00:00
 
 1. extract initVariable and globalVariagble and Prepare from goservlet_projectr.gen.go to  varaialbe.gen.go , and geneate goservlet_project.gen.go when needed, when there is no server api, don't generate it;;
