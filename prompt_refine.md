@@ -1,3 +1,8 @@
+## 2026-12-13 22:03:00
+
+1. shall we write test case from the real code instead of directly generate the data.;
+2. Should these tests be written from real Go source instead of constructing the data structures directly?;
+
 ## 2026-12-13 22:00:00
 
 1. so how to fix it?;
