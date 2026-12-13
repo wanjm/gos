@@ -80,8 +80,8 @@ func TestCollectRpcClientWiresInterfaceField(t *testing.T) {
 			restPkg.ModPath:  restPkg,
 			bizPkg.ModPath:   bizPkg,
 		},
-		SortedPacakgeNames: []string{bizPkg.ModPath},
 	}}
+	im.project.SortDataForGen()
 	nodes, waiting := im.collect()
 
 	// Both client interfaces are providers, and the auto struct is a DI node.
