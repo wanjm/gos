@@ -1,3 +1,8 @@
+## 2026-12-13 09:59:00
+
+1. please explain to what does TestAutoGlobalVarAssignsInstance do, what did it test, and use this for example and show me how to write test code; answer in chinese;
+2. Explain what `TestAutoGlobalVarAssignsInstance` does and what it verifies. Use it as an example to show how to write test code. Answer in Chinese.;
+
 ## 2026-12-13 09:48:00
 
 1. gos is almost written by AI viber coding, how can i control it , make sure it is still goes the direction as i expected, and the code     and the data struct is still as i wanted.
