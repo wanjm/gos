@@ -1,3 +1,8 @@
+## 2026-12-13 10:59:00
+
+1. show me the reason why the last test case of    TestAutoGlobalVarAssignsInstance  failed, do we supported it?;
+2. Explain why the last test case of `TestAutoGlobalVarAssignsInstance` fails, and whether that case is supported.;
+
 ## 2026-12-13 10:41:00
 
 1. also add example what the input like and the expected output;
