@@ -3,34 +3,10 @@ package gen
 
 import (
 	context "context"
-	json "encoding/json"
 	gin "github.com/gin-gonic/gin"
 	xid "github.com/rs/xid"
 	biz "github.com/wan_jm/servlet_example/biz"
 )
-
-type Error struct {
-	Code    int             "json:\"code\""
-	Message string          "json:\"message\""
-	Obj     json.RawMessage "json:\"obj\""
-}
-
-func (error Error) Error() string {
-	return error.Message
-}
-
-func (error Error) GetErrorCode() int {
-	return error.Code
-}
-
-func (error Error) GetObj() json.RawMessage {
-	return error.Obj
-}
-
-type RpcResult struct {
-	C int    "json:\"c\""
-	O [2]any "json:\"o\""
-}
 
 func filter_biz_PrpcGuard(c *gin.Context) {
 	err := biz.PrpcGuard(c, &c.Request)

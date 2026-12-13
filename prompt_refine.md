@@ -1,3 +1,8 @@
+## 2026-12-13 22:58:00
+
+1. ok,build the code;
+2. Implement the example generation regression test described in `design.md/example-gen-test.md`.;
+
 ## 2026-12-13 22:03:00
 
 1. shall we write test case from the real code instead of directly generate the data.;

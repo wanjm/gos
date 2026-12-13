@@ -1,3 +1,10 @@
+## 2026-12-13 22:58:00
+
+- **Work item:** verify example generation end to end
+- **Result:** the real `example` project now regenerates in a temporary directory and must match committed Go, Dart, and TypeScript outputs
+- **Docs:** technical.md Generated project files; example-gen-test.md
+- **Commit:** verify example output through the production generator
+
 ## 2026-12-12 23:00:00
 
 - **Work item:** split variable and server project output

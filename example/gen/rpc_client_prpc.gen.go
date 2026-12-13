@@ -10,6 +10,29 @@ import (
 	http "net/http"
 )
 
+type Error struct {
+	Code    int             "json:\"code\""
+	Message string          "json:\"message\""
+	Obj     json.RawMessage "json:\"obj\""
+}
+
+func (error Error) Error() string {
+	return error.Message
+}
+
+func (error Error) GetErrorCode() int {
+	return error.Code
+}
+
+func (error Error) GetObj() json.RawMessage {
+	return error.Obj
+}
+
+type RpcResult struct {
+	C int    "json:\"c\""
+	O [2]any "json:\"o\""
+}
+
 type PrpcClient struct {
 	RestfulClient
 }
