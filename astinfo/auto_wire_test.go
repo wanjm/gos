@@ -123,6 +123,22 @@ func assertOrder(t *testing.T, got string, ordered ...string) {
 
 // TestAutoStructGeneratesInitVariable checks DI code for @gos auto structs in the main module.
 // It constructs dependent structs in order and leaves unmarked structs out.
+//
+// Input:
+//
+//	package data
+//	// @gos auto
+//	type TokenDal struct{}
+//	// @gos auto
+//	type TokenManager struct{ TokenDal *TokenDal }
+//	type Plain struct{}
+//
+// Expected:
+//
+//	__global_data_tokenDal = &data.TokenDal{}
+//	__global_data_tokenManager = &data.TokenManager{TokenDal: __global_data_tokenDal}
+//
+// Plain produces no __global_data_plain.
 func TestAutoStructGeneratesInitVariable(t *testing.T) {
 	data := newAutoTestPkg(autoTestMainMod+"/data", "data")
 	dal := addStruct(data, "TokenDal", true)
@@ -145,6 +161,14 @@ func TestAutoStructGeneratesInitVariable(t *testing.T) {
 // It skips the struct until a main-project struct depends on it.
 func TestAutoStructOutsideMainProject(t *testing.T) {
 	// An external auto struct with no main-project user produces no variable.
+	//
+	// Input:
+	//
+	//	package cache // example.com/lib/cache
+	//	// @gos auto
+	//	type Cache struct{}
+	//
+	// Expected: no __global_cache_cache.
 	t.Run("skipped without a consumer", func(t *testing.T) {
 		cache := newAutoTestPkg("example.com/lib/cache", "cache")
 		addStruct(cache, "Cache", true)
@@ -154,6 +178,21 @@ func TestAutoStructOutsideMainProject(t *testing.T) {
 		assertNotContains(t, got, "__global_cache_cache")
 	})
 	// A main-project auto struct field pulls in the external instance and receives it.
+	//
+	// Input:
+	//
+	//	package cache // example.com/lib/cache
+	//	// @gos auto
+	//	type Cache struct{}
+	//
+	//	package biz // example.com/app/biz
+	//	// @gos auto
+	//	type Service struct{ Cache *cache.Cache }
+	//
+	// Expected:
+	//
+	//	__global_cache_cache = &cache.Cache{}
+	//	__global_biz_service = &biz.Service{Cache: __global_cache_cache}
 	t.Run("generated when a main-project struct uses it", func(t *testing.T) {
 		cache := newAutoTestPkg("example.com/lib/cache", "cache")
 		c := addStruct(cache, "Cache", true)
@@ -172,6 +211,15 @@ func TestAutoStructOutsideMainProject(t *testing.T) {
 
 // TestAutoGlobalVarAssignsInstance checks @gos auto package-level variables.
 // It assigns each variable from the generated DI instance of that type.
+//
+// Shared input for the first three cases:
+//
+//	package data // example.com/lib/data
+//	// @gos auto
+//	type TokenManager struct{}
+//
+//	package filter // example.com/app/filter
+//	type Holder struct{} // keeps this package in SortDataForGen
 func TestAutoGlobalVarAssignsInstance(t *testing.T) {
 	// newPkgs builds an external @gos auto TokenManager and a main-project filter package.
 	// The filter package keeps one struct so SortDataForGen lists it.
@@ -184,6 +232,16 @@ func TestAutoGlobalVarAssignsInstance(t *testing.T) {
 	}
 
 	// A pointer variable receives the generated pointer after the instance is constructed.
+	//
+	// Input:
+	//
+	//	// @gos auto
+	//	var GlobalTokenManager *data.TokenManager
+	//
+	// Expected:
+	//
+	//	__global_data_tokenManager = &data.TokenManager{}
+	//	filter.GlobalTokenManager = __global_data_tokenManager
 	t.Run("pointer var gets the instance", func(t *testing.T) {
 		data, filter, tm := newPkgs()
 		addGlobalVar(filter, "GlobalTokenManager", NewPointerType(tm), true)
@@ -197,6 +255,15 @@ func TestAutoGlobalVarAssignsInstance(t *testing.T) {
 		assertOrder(t, got, "__global_data_tokenManager = ", "filter.GlobalTokenManager = ")
 	})
 	// A value variable receives the generated pointer with one dereference.
+	//
+	// Input:
+	//
+	//	// @gos auto
+	//	var TokenManagerValue data.TokenManager
+	//
+	// Expected:
+	//
+	//	filter.TokenManagerValue = *__global_data_tokenManager
 	t.Run("value var gets a dereferenced instance", func(t *testing.T) {
 		data, filter, tm := newPkgs()
 		addGlobalVar(filter, "TokenManagerValue", tm, true)
@@ -206,6 +273,12 @@ func TestAutoGlobalVarAssignsInstance(t *testing.T) {
 		assertContains(t, got, "filter.TokenManagerValue = *__global_data_tokenManager")
 	})
 	// A variable without @gos auto is left unassigned, and its instance is not generated.
+	//
+	// Input:
+	//
+	//	var GlobalTokenManager *data.TokenManager
+	//
+	// Expected: no filter.GlobalTokenManager = and no __global_data_tokenManager.
 	t.Run("var without auto is not assigned", func(t *testing.T) {
 		data, filter, tm := newPkgs()
 		addGlobalVar(filter, "GlobalTokenManager", NewPointerType(tm), false)
@@ -215,6 +288,20 @@ func TestAutoGlobalVarAssignsInstance(t *testing.T) {
 		assertNotContains(t, got, "filter.GlobalTokenManager =", "__global_data_tokenManager")
 	})
 	// A package that only declares the global var still receives the generated instance.
+	//
+	// Input:
+	//
+	//	package data // example.com/lib/data
+	//	// @gos auto
+	//	type TokenManager struct{}
+	//
+	//	package holder // example.com/app/holder, no struct and no initiator
+	//	// @gos auto
+	//	var GlobalTokenManager *data.TokenManager
+	//
+	// Expected:
+	//
+	//	holder.GlobalTokenManager = __global_data_tokenManager
 	t.Run("var in a package without structs or initiators", func(t *testing.T) {
 		data := newAutoTestPkg("example.com/lib/data", "data")
 		tm := addStruct(data, "TokenManager", true)
@@ -240,6 +327,24 @@ func TestAutoWiresRpcClientInterface(t *testing.T) {
 	}
 
 	// An auto struct field receives the prpc client, and the unmarked global stays unassigned.
+	//
+	// Input:
+	//
+	//	package prpc
+	//	// @gos type=prpc
+	//	type Jsinternal interface{}
+	//	var JsinternalClient Jsinternal
+	//
+	//	package biz
+	//	// @gos auto
+	//	type CourseBiz struct{ Client prpc.Jsinternal }
+	//
+	// Expected:
+	//
+	//	__global_prpc_jsinternal = &JsinternalStruct{}
+	//	__global_biz_courseBiz = &biz.CourseBiz{Client: __global_prpc_jsinternal}
+	//
+	// prpc.JsinternalClient is not assigned.
 	t.Run("auto struct field receives the client", func(t *testing.T) {
 		prpc, iface := newPrpcPkg(false)
 		biz := newAutoTestPkg(autoTestMainMod+"/biz", "biz")
@@ -256,6 +361,18 @@ func TestAutoWiresRpcClientInterface(t *testing.T) {
 		assertNotContains(t, got, "prpc.JsinternalClient =")
 	})
 	// An @gos auto global receives the same prpc client variable.
+	//
+	// Input:
+	//
+	//	// @gos type=prpc
+	//	type Jsinternal interface{}
+	//	// @gos auto
+	//	var JsinternalClient Jsinternal
+	//
+	// Expected:
+	//
+	//	__global_prpc_jsinternal = &JsinternalStruct{}
+	//	prpc.JsinternalClient = __global_prpc_jsinternal
 	t.Run("auto global var receives the client", func(t *testing.T) {
 		prpc, _ := newPrpcPkg(true)
 
@@ -267,6 +384,14 @@ func TestAutoWiresRpcClientInterface(t *testing.T) {
 		)
 	})
 	// Without @gos auto and without a consumer, no client variable is generated.
+	//
+	// Input:
+	//
+	//	// @gos type=prpc
+	//	type Jsinternal interface{}
+	//	var JsinternalClient Jsinternal
+	//
+	// Expected: no __global_prpc_jsinternal and no prpc.JsinternalClient =.
 	t.Run("global var without auto and no consumer stays nil", func(t *testing.T) {
 		prpc, _ := newPrpcPkg(false)
 
@@ -275,6 +400,18 @@ func TestAutoWiresRpcClientInterface(t *testing.T) {
 		assertNotContains(t, got, "__global_prpc_jsinternal", "prpc.JsinternalClient =")
 	})
 	// An @gos auto srpc global is constructed and assigned the same way as a prpc client.
+	//
+	// Input:
+	//
+	//	// @gos type=srpc
+	//	type BookClient interface{}
+	//	// @gos auto
+	//	var BookSvc BookClient
+	//
+	// Expected:
+	//
+	//	__global_rpc_bookClient = &BookClientStruct{}
+	//	rpc.BookSvc = __global_rpc_bookClient
 	t.Run("srpc interface is wired the same way", func(t *testing.T) {
 		rpc := newAutoTestPkg("example.com/common/rpc", "rpc")
 		iface := addClientInterface(rpc, "BookClient", Srpc)
@@ -289,6 +426,18 @@ func TestAutoWiresRpcClientInterface(t *testing.T) {
 		)
 	})
 	// An @gos auto restrpc global is constructed and assigned the same way as a prpc client.
+	//
+	// Input:
+	//
+	//	// @gos type=restrpc
+	//	type Wechat interface{}
+	//	// @gos auto
+	//	var WechatAPI Wechat
+	//
+	// Expected:
+	//
+	//	__global_rest_wechat = &WechatStruct{}
+	//	rest.WechatAPI = __global_rest_wechat
 	t.Run("restrpc interface is wired the same way", func(t *testing.T) {
 		rest := newAutoTestPkg("example.com/common/rest", "rest")
 		iface := addClientInterface(rest, "Wechat", Restrpc)

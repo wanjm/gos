@@ -1,3 +1,8 @@
+## 2026-12-13 10:41:00
+
+1. also add example what the input like and the expected output;
+2. Also add an example of the input and the expected output for each test case.;
+
 ## 2026-12-13 10:39:00
 
 1. please add comments for each test cases;
