@@ -1,3 +1,8 @@
+## 2026-12-13 21:43:00
+
+1. add comments for TestCollectRpcClientWiresInterfaceField; what is the input and output of the test code;
+2. Add comments to `TestCollectRpcClientWiresInterfaceField` that show the test input and the expected output.;
+
 ## 2026-12-13 21:38:00
 
 1. then is the test cases right?;

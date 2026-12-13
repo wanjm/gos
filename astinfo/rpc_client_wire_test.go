@@ -2,6 +2,37 @@ package astinfo
 
 import "testing"
 
+// TestCollectRpcClientWiresInterfaceField checks prpc and restrpc clients in the DI graph.
+// It wires an interface field to the generated client, and fills a global only when it has @gos auto.
+//
+// Input:
+//
+//	package prpc
+//	// @gos type=prpc
+//	type Jsinternal interface{}
+//	var JsinternalClient Jsinternal // no @gos auto at first
+//
+//	package rest
+//	// @gos type=restrpc
+//	type Upload interface{}
+//
+//	package biz // example.com/app/biz
+//	// @gos auto
+//	type CourseBiz struct{ Client prpc.Jsinternal }
+//
+// SortedPacakgeNames in this fixture lists only biz. collect walks every package for RPC
+// interfaces, while collectAutofillVars reads only SortedPacakgeNames.
+//
+// Expected after collect and initParent:
+//
+//	prpc.Jsinternal and rest.Upload each have a client provider node
+//	CourseBiz.Client's dependency parent is the prpc.Jsinternal client
+//	autofill is empty
+//
+// Expected after adding @gos auto on JsinternalClient:
+//
+//	autofill is JsinternalClient
+//	the prpc.Jsinternal client node is marked needed
 func TestCollectRpcClientWiresInterfaceField(t *testing.T) {
 	ifacePkg := &Package{Types: map[string]Typer{}}
 	ifacePkg.ModPath = "example.com/prpc"
@@ -53,6 +84,7 @@ func TestCollectRpcClientWiresInterfaceField(t *testing.T) {
 	}}
 	nodes, waiting := im.collect()
 
+	// Both client interfaces are providers, and the auto struct is a DI node.
 	var clientNode, restNode, bizNode *DependNode
 	for _, node := range nodes {
 		switch g := node.Generator.(type) {
@@ -73,6 +105,7 @@ func TestCollectRpcClientWiresInterfaceField(t *testing.T) {
 	if clientNode == nil || bizNode == nil {
 		t.Fatalf("client=%v biz=%v", clientNode, bizNode)
 	}
+	// CourseBiz.Client resolves to the prpc client and depends on that node.
 	if got := waiting.getVariable(iface, "Client"); got != clientNode {
 		t.Fatalf("interface lookup = %v, want the prpc client", got)
 	}
@@ -80,10 +113,12 @@ func TestCollectRpcClientWiresInterfaceField(t *testing.T) {
 	if len(bizNode.Parent) != 1 || bizNode.Parent[0] != clientNode {
 		t.Fatalf("CourseBiz.Client parent = %v", bizNode.Parent)
 	}
+	// A global without @gos auto is not an autofill target.
 	im.autofillVars = im.collectAutofillVars()
 	if len(im.autofillVars) != 0 {
 		t.Fatalf("without auto, autofill = %#v", im.autofillVars)
 	}
+	// @gos auto selects JsinternalClient and marks its prpc client needed.
 	ifacePkg.GlobalVar["JsinternalClient"].Comment.AutoFill = true
 	im.autofillVars = im.collectAutofillVars()
 	if len(im.autofillVars) != 1 || im.autofillVars[0].Name != "JsinternalClient" {
