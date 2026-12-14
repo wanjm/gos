@@ -1,3 +1,8 @@
+## 2026-12-14 22:06:00
+
+1. who to run the test;
+2. How do I run the test?;
+
 ## 2026-12-13 23:13:00
 
 1. why change the code, we just need to add test case;
