@@ -9,21 +9,21 @@ import (
 	"github.com/wanjm/gos/astinfo"
 )
 
-// baseStruct is the shared identity of the prpc, srpc, and restrpc generators.
+// baseGen is the shared identity of the prpc, srpc, and restrpc generators.
 // Name is the client kind, and the generated client type is that name plus Client.
-type baseStruct struct {
+type baseGen struct {
 	Name string
 }
 
 // GetName returns the client kind stored in Name.
 // Callers match it to @gos type=prpc, srpc, or restrpc.
-func (b *baseStruct) GetName() string {
+func (b *baseGen) GetName() string {
 	return b.Name
 }
 
 // ConstructExpr builds the rpc client value for one interface.
 // It assigns NameClient and, when header= names a function, sets RestfulClient.header to that function.
-func (b *baseStruct) ConstructExpr(iface *astinfo.Interface, file *astinfo.GenedFile) string {
+func (b *baseGen) ConstructExpr(iface *astinfo.Interface, file *astinfo.GenedFile) string {
 	impt := file.GetImport(&iface.GoSource.Pkg.PkgBasic)
 	headerFunc, err := headerFuncExpr(iface.Comment.Header, impt.Name)
 	if err != nil {
@@ -48,7 +48,7 @@ func headerFuncExpr(header, importName string) (string, error) {
 
 // constructExpr builds &IfaceStruct{client: nameClient{...}}.
 // headerFunc is written inside RestfulClient when the caller names a header function. Name is used as the unexported client type.
-func (b *baseStruct) constructExpr(iface *astinfo.Interface, file *astinfo.GenedFile, headerFunc string) string {
+func (b *baseGen) constructExpr(iface *astinfo.Interface, file *astinfo.GenedFile, headerFunc string) string {
 	host := clientHostExpr(iface, file)
 	header := ""
 	if headerFunc != "" {

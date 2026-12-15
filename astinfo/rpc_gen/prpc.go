@@ -10,13 +10,13 @@ import (
 )
 
 type PrpcGen struct {
-	baseStruct
+	baseGen
 }
 
 // NewPrpcGen creates the prpc client generator.
 // It sets Name to prpc, which GetName returns and ConstructExpr turns into prpcClient.
 func NewPrpcGen() *PrpcGen {
-	return &PrpcGen{baseStruct: baseStruct{Name: "prpc"}}
+	return &PrpcGen{baseGen: baseGen{Name: "prpc"}}
 }
 
 func (prpc *PrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile) error {

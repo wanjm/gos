@@ -13,13 +13,14 @@ import (
 )
 
 type SrpcGen struct {
-	baseStruct
+	baseGen
 }
 
 // NewSrpcGen creates the srpc client generator.
 // It sets Name to srpc, which GetName returns and ConstructExpr turns into srpcClient.
 func NewSrpcGen() *SrpcGen {
-	return &SrpcGen{baseStruct: baseStruct{Name: "srpc"}}
+	//此处的Name需要跟后面的srpcClient一致,注意
+	return &SrpcGen{baseGen: baseGen{Name: "srpc"}}
 }
 
 func (srpc *SrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile) error {

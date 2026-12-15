@@ -9,13 +9,13 @@ import (
 )
 
 type RestrpcGen struct {
-	baseStruct
+	baseGen
 }
 
 // NewRestrpcGen creates the restrpc client generator.
 // It sets Name to restrpc, which GetName returns and ConstructExpr turns into restrpcClient.
 func NewRestrpcGen() *RestrpcGen {
-	return &RestrpcGen{baseStruct: baseStruct{Name: "restrpc"}}
+	return &RestrpcGen{baseGen: baseGen{Name: "restrpc"}}
 }
 
 func (r *RestrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile) error {
