@@ -1,8 +1,6 @@
 package rpcgen
 
 import (
-	"fmt"
-	"os"
 	"strings"
 	"text/template"
 
@@ -31,31 +29,6 @@ func (prpc *PrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile)
 		prpc.genRpcClientCode(file, className, servlet)
 	}
 	return nil
-}
-
-// ConstructExpr builds the prpc client value for one interface.
-// It uses the shared NameClient expression and adds the header function when one is set.
-func (prpc *PrpcGen) ConstructExpr(iface *astinfo.Interface, file *astinfo.GenedFile) string {
-	impt := file.GetImport(&iface.GoSource.Pkg.PkgBasic)
-	headerFunc, err := prpcHeaderExpr(iface.Comment.Header, impt.Name)
-	if err != nil {
-		fmt.Printf("%s on %s\n", err.Error(), iface.InterfaceName)
-		os.Exit(1)
-	}
-	return prpc.constructExpr(iface, file, headerFunc)
-}
-
-// prpcHeaderExpr turns a prpc header= name into a function value in the interface package.
-// It returns an empty string when header is unset, and an error when the value is a call.
-func prpcHeaderExpr(header, importName string) (string, error) {
-	header = strings.TrimSpace(header)
-	if header == "" {
-		return "", nil
-	}
-	if strings.ContainsAny(header, "()") {
-		return "", fmt.Errorf("prpc header %s must be a function name, not a call", header)
-	}
-	return importName + "." + header, nil
 }
 
 // 修改genRpcClientCode函数为使用template的形式

@@ -34,6 +34,28 @@ func TestPrpcConstructExpr(t *testing.T) {
 	}
 }
 
+func TestSrpcAndRestrpcConstructExprIncludeHeader(t *testing.T) {
+	pkg := &astinfo.Package{}
+	pkg.Name = "rpc"
+	pkg.ModPath = "example.com/rpc"
+	iface := &astinfo.Interface{
+		InterfaceName: "BookClient",
+		GoSource:      &astinfo.Gosourse{Pkg: pkg},
+	}
+	iface.Comment.Host = `"http://book"`
+	iface.Comment.Header = "InitHeader"
+	file := astbasic.CreateGenedFile("wire")
+
+	for _, gen := range []interface {
+		ConstructExpr(*astinfo.Interface, *astinfo.GenedFile) string
+	}{NewSrpcGen(), NewRestrpcGen()} {
+		got := gen.ConstructExpr(iface, file)
+		if !strings.Contains(got, "header: rpc.InitHeader") {
+			t.Fatalf("missing header: %s", got)
+		}
+	}
+}
+
 func TestSrpcConstructExprUsesHostCall(t *testing.T) {
 	pkg := &astinfo.Package{}
 	pkg.Name = "rpc"

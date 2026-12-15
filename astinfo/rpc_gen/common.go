@@ -2,6 +2,7 @@ package rpcgen
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -23,9 +24,28 @@ func (b *baseStruct) GetName() string {
 }
 
 // ConstructExpr builds the rpc client value for one interface.
-// The client type is Name with an initial capital plus Client, such as PrpcClient from prpc.
+// It assigns NameClient and, when header= names a function, sets RestfulClient.header to that function.
 func (b *baseStruct) ConstructExpr(iface *astinfo.Interface, file *astinfo.GenedFile) string {
-	return b.constructExpr(iface, file, "")
+	impt := file.GetImport(&iface.GoSource.Pkg.PkgBasic)
+	headerFunc, err := headerFuncExpr(iface.Comment.Header, impt.Name)
+	if err != nil {
+		fmt.Printf("%s on %s\n", err.Error(), iface.InterfaceName)
+		os.Exit(1)
+	}
+	return b.constructExpr(iface, file, headerFunc)
+}
+
+// headerFuncExpr turns header= into a function value in the interface package.
+// It returns an empty string when header is unset, and an error when the value is a call.
+func headerFuncExpr(header, importName string) (string, error) {
+	header = strings.TrimSpace(header)
+	if header == "" {
+		return "", nil
+	}
+	if strings.ContainsAny(header, "()") {
+		return "", fmt.Errorf("header %s must be a function name, not a call", header)
+	}
+	return importName + "." + header, nil
 }
 
 // constructExpr builds &IfaceStruct{client: NameClient{...}}.
@@ -99,7 +119,7 @@ func (logger *defaultRpcLogger) LogError(_ context.Context, url, err string) {
 type RestfulClient struct {
 	Prefix    string
 	rpcLogger rpcLogger
-	// header adds request headers for this client. prpc sets the developer function named by header=.
+	// header adds request headers for this client. prpc, srpc, and restrpc set the developer function named by header=.
 	header func(context.Context) map[string]string
 }
 

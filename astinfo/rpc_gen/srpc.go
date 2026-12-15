@@ -1,7 +1,9 @@
 package rpcgen
 
 import (
+	"fmt"
 	"log"
+	"os"
 	"sort"
 	"strings"
 	"text/template"
@@ -33,11 +35,11 @@ func (srpc *SrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile)
 }
 
 // genWithPrefix 为 SRPC 客户端生成 WithPrefix。
-// 它写入一个复制 logger、改写 Prefix 的方法。
+// 它写入一个复制 logger 与 header、改写 Prefix 的方法。
 func (srpc *SrpcGen) genWithPrefix(file *astinfo.GenedFile, class *astinfo.Interface, structName string) {
 	const withPrefixTemplate = `
 // WithPrefix 返回指向 prefix 的同接口客户端。
-// 它复制 logger 并改写 Prefix，不修改原客户端。
+// 它复制 logger 和 header，并改写 Prefix，不修改原客户端。
 func (receiver *{{.StructName}}) WithPrefix(prefix string) {{.IfaceType}} {
 	cloned := *receiver
 	cloned.client.Prefix = prefix
@@ -205,7 +207,7 @@ func initSrpcClient() {
 			client: SrpcClient{
 				RestfulClient: RestfulClient{
 					Prefix: prefix,
-					rpcLogger: &rpclogger,
+					rpcLogger: &rpclogger,{{.Header}}
 				},
 			},
 		}
@@ -217,6 +219,7 @@ func initSrpcClient() {
 		ImportName string
 		FieldName  string
 		TypeName   string
+		Header     string
 	}
 
 	var fields []RpcFieldData
@@ -225,10 +228,20 @@ func initSrpcClient() {
 			continue
 		}
 		impt := file.GetImport(&iface.GoSource.Pkg.PkgBasic)
+		headerFunc, err := headerFuncExpr(iface.Comment.Header, impt.Name)
+		if err != nil {
+			fmt.Printf("%s on %s\n", err.Error(), iface.InterfaceName)
+			os.Exit(1)
+		}
+		header := ""
+		if headerFunc != "" {
+			header = "\n\t\t\t\t\theader: " + headerFunc + ","
+		}
 		fields = append(fields, RpcFieldData{
 			ImportName: impt.Name,
 			FieldName:  field.Name,
 			TypeName:   iface.InterfaceName,
+			Header:     header,
 		})
 	}
 	if len(fields) == 0 {

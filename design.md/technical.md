@@ -46,9 +46,9 @@ func (l NoteList) GetIDSet() []int32 {
 
 ## RPC clients
 
-prpc、srpc、restrpc 共用 `RestfulClient.Exchange`（生成在 `rpc_common.gen.go`）。三者都作为 interface 的依赖注入实例，在 `initVariable` 里构造；包级变量只在带 `// @gos auto` 时赋值。Exchange 只负责 HTTP：组 URL、写 body、可选的 prpc header、trace header、打日志，返回 status 和 body。
+prpc、srpc、restrpc 共用 `RestfulClient.Exchange`（生成在 `rpc_common.gen.go`）。三者都作为 interface 的依赖注入实例，在 `initVariable` 里构造；包级变量只在带 `// @gos auto` 时赋值。Exchange 只负责 HTTP：组 URL、写 body、可选的 header、trace header、打日志，返回 status 和 body。
 
-prpc interface 的 `header=函数名` 指向开发者写的同包函数 `func(context.Context) map[string]string`。`initRpcClient` 把 `pkg.函数名` 赋给 `RestfulClient.header`。函数里可以写死头，也可以调用其它接口后再返回 map。
+prpc、srpc、restrpc interface 的 `header=函数名` 指向开发者写的同包函数 `func(context.Context) map[string]string`。构造客户端时把 `pkg.函数名` 赋给 `RestfulClient.header`。函数里可以写死头，也可以调用其它接口后再返回 map。srpc 的 `WithPrefix` 会带上同一 header 函数。
 
 包络留在各自的 client：
 

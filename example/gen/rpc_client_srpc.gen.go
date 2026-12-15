@@ -74,7 +74,7 @@ func (receiver *BookClientStruct) ListBook(ctx context.Context, req *biz.GetBook
 }
 
 // WithPrefix 返回指向 prefix 的同接口客户端。
-// 它复制 logger 并改写 Prefix，不修改原客户端。
+// 它复制 logger 和 header，并改写 Prefix，不修改原客户端。
 func (receiver *BookClientStruct) WithPrefix(prefix string) biz.BookClient {
 	cloned := *receiver
 	cloned.client.Prefix = prefix

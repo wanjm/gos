@@ -1,3 +1,10 @@
+## 2026-12-15 22:16:00
+
+- **Work item:** rpc header on prpc, srpc, and restrpc
+- **Result:** all three client generators wire `header=` to `RestfulClient.header`; srpc `WithPrefix` keeps that function
+- **Docs:** guide.md 3.6.2; technical.md RPC clients
+- **Commit:** let srpc and restrpc wire the same header function as prpc
+
 ## 2026-12-13 22:58:00
 
 - **Work item:** verify example generation end to end

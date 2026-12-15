@@ -33,7 +33,7 @@ var rpclogger defaultRpcLogger
 type RestfulClient struct {
 	Prefix    string
 	rpcLogger rpcLogger
-	// header adds request headers for this client. prpc sets the developer function named by header=.
+	// header adds request headers for this client. prpc, srpc, and restrpc set the developer function named by header=.
 	header func(context.Context) map[string]string
 }
 

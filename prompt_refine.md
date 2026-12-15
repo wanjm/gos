@@ -1,3 +1,13 @@
+## 2026-12-15 22:18:28
+
+1. move line 96 to then end so the other two WrinteString can be merge to one;
+2. Move line 96 to the end so the other two WriteString calls can be merged into one.;
+
+## 2026-12-15 22:15:00
+
+1. make three xxGen support header function;
+2. Make prpc, srpc, and restrpc generators all support the header function.;
+
 ## 2026-12-15 22:08:07
 
 1. add a baseStruct for rpcGen, and has Name field, ConstructExpr which only from the client:%sClient; of which is the value of Name, GetName also returns "Name"

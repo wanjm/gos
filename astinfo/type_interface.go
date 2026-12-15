@@ -9,7 +9,7 @@ import (
 type interfaceComments struct {
 	Host   string
 	Type   string
-	Header string // prpc: same-package func(context.Context) map[string]string
+	Header string // prpc, srpc, restrpc: same-package func(context.Context) map[string]string
 }
 
 func (config *interfaceComments) dealValuePair(key, value string) {

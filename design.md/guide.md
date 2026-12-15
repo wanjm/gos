@@ -48,7 +48,7 @@
 | `method` | HTTP method（servlet / restrpc） |
 | `filters` | 过滤器函数名（逗号分隔） |
 | `permission` | servlet 权限检测参数；原样复制到配置的检测函数调用中（见 [permission](#permission)） |
-| `header` | function 支持 `header="X-AppId:appId,..."`；结构体变量也可声明 header。prpc interface 上 `header=函数名` 指向开发者实现的请求头函数（见 [prpc header](#362-prpc-header)） |
+| `header` | function 支持 `header="X-AppId:appId,..."`；结构体变量也可声明 header。prpc / srpc / restrpc interface 上 `header=函数名` 指向开发者实现的请求头函数（见 [rpc header](#362-rpc-header)） |
 | `swagger` | `swagger=false` 时不生成 OpenAPI；可用于 struct 或 method |
 | `folder` | Apifox 目录。Swagger 2.0 写入接口 `tags` 第一项，并写 `x-apifox-folder`；`/` 表示多级目录。方法上的值覆盖 struct 上的值；缺省则不写。有该字段时，导入会更新已有接口的目录 |
 | `enum` | 加在 const 后，表示一组取值，会编译为前端 enum |
@@ -122,7 +122,7 @@ if !filter.CheckPermission(c, user_permission.PermissionGroupUser, user_permissi
 `type=prpc`、`type=srpc` 或 `type=restrpc` 的 interface 会生成 `XxxStruct`，并作为该 interface 的 DI 实例，在 `initVariable` 里构造。生成不再依赖包级变量。
 
 1. interface：`type=prpc`、`type=srpc` 或 `type=restrpc`；`host` 为 base URL 字面量，或同包内返回 host 的函数调用
-2. srpc 每个方法：`url` 为相对路径（拼到 `host` 后）；签名 `(ctx, req) (resp, error)`。prpc 方法见 [prpc header](#362-prpc-header)
+2. srpc 每个方法：`url` 为相对路径（拼到 `host` 后）；签名 `(ctx, req) (resp, error)`。三种客户端的请求头见 [rpc header](#362-rpc-header)
 3. 其它 struct 的**导出字段**类型是该 interface 时，自动注入这个客户端
 4. 包级变量要拿到同一实例时，在 var 上加 `// @gos auto`。没有 `auto` 的全局变量不会被赋值
 
@@ -171,11 +171,11 @@ prpc、srpc、restrpc 的请求都经过 `gen/rpc_common.gen.go` 里的 `Restful
 - context 里有 trace id 时，`Exchange` 写入 trace 头。
 - prpc、srpc 对任何 status 都按原来的包络解码：prpc 是 `{c,o}`，srpc 是 `{code,msg,obj}`。
 - 只有 restrpc 把非 2xx 转成 `*RestError`。
-- prpc interface 写了 `header` 时，`Exchange` 会在发请求前写入返回的头。
+- prpc、srpc、restrpc interface 写了 `header` 时，`Exchange` 会在发请求前写入返回的头。
 
-### 3.6.2 prpc header
+### 3.6.2 rpc header
 
-`header` 写在 prpc interface 上，取值是同包函数名，不带调用括号。函数由开发者实现，`gen` 只在每次请求前调用它，并把返回值写成 HTTP 头。签名是 `func(ctx context.Context) map[string]string`。map 的 key 是头名，value 是头值。
+`header` 写在 prpc、srpc 或 restrpc interface 上，取值是同包函数名，不带调用括号。函数由开发者实现，`gen` 只在每次请求前调用它，并把返回值写成 HTTP 头。签名是 `func(ctx context.Context) map[string]string`。map 的 key 是头名，value 是头值。
 
 可以写死：
 
@@ -199,6 +199,7 @@ func InitHeader(ctx context.Context) map[string]string {
 
 ```go
 // @gos type=prpc; host=GetHost(); header=InitHeader
+// srpc 与 restrpc 同样写 header=InitHeader
 type Jsinternal interface {
 	// @gos url="/token/getDetail"
 	GetTokenDetail(ctx context.Context, tokenStr string) (*info.TokenUser, error)
