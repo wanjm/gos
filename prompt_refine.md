@@ -1,3 +1,8 @@
+## 2026-12-15 22:28:00
+
+1. does exportClientPrefix needed? or just use inside;
+2. Is `exportClientPrefix` needed, or should that logic be used inside its only caller?;
+
 ## 2026-12-15 22:18:28
 
 1. move line 96 to then end so the other two WrinteString can be merge to one;

@@ -49,12 +49,17 @@ func headerFuncExpr(header, importName string) (string, error) {
 }
 
 // constructExpr builds &IfaceStruct{client: NameClient{...}}.
-// headerFunc is written inside RestfulClient when the caller names a header function.
+// headerFunc is written inside RestfulClient when the caller names a header function. Name prpc becomes client PrpcClient.
 func (b *baseStruct) constructExpr(iface *astinfo.Interface, file *astinfo.GenedFile, headerFunc string) string {
 	host := clientHostExpr(iface, file)
 	header := ""
 	if headerFunc != "" {
 		header = "\n\t\t\theader: " + headerFunc + ","
+	}
+	clientPrefix := b.Name
+	if clientPrefix != "" {
+		r, size := utf8.DecodeRuneInString(clientPrefix)
+		clientPrefix = string(unicode.ToUpper(r)) + clientPrefix[size:]
 	}
 	return fmt.Sprintf(`&%sStruct{
 		client: %sClient{
@@ -63,17 +68,7 @@ func (b *baseStruct) constructExpr(iface *astinfo.Interface, file *astinfo.Gened
 				rpcLogger: &rpclogger,%s
 			},
 		},
-	}`, iface.InterfaceName, exportClientPrefix(b.Name), host, header)
-}
-
-// exportClientPrefix turns a client kind into the generated type prefix.
-// prpc becomes Prpc, so the client type is PrpcClient.
-func exportClientPrefix(name string) string {
-	if name == "" {
-		return name
-	}
-	r, size := utf8.DecodeRuneInString(name)
-	return string(unicode.ToUpper(r)) + name[size:]
+	}`, iface.InterfaceName, clientPrefix, host, header)
 }
 
 var rpcCommonGenerated bool
