@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/wanjm/gos/astbasic"
 	"github.com/wanjm/gos/astinfo"
@@ -48,18 +46,13 @@ func headerFuncExpr(header, importName string) (string, error) {
 	return importName + "." + header, nil
 }
 
-// constructExpr builds &IfaceStruct{client: NameClient{...}}.
-// headerFunc is written inside RestfulClient when the caller names a header function. Name prpc becomes client PrpcClient.
+// constructExpr builds &IfaceStruct{client: nameClient{...}}.
+// headerFunc is written inside RestfulClient when the caller names a header function. Name is used as the unexported client type.
 func (b *baseStruct) constructExpr(iface *astinfo.Interface, file *astinfo.GenedFile, headerFunc string) string {
 	host := clientHostExpr(iface, file)
 	header := ""
 	if headerFunc != "" {
 		header = "\n\t\t\theader: " + headerFunc + ","
-	}
-	clientPrefix := b.Name
-	if clientPrefix != "" {
-		r, size := utf8.DecodeRuneInString(clientPrefix)
-		clientPrefix = string(unicode.ToUpper(r)) + clientPrefix[size:]
 	}
 	return fmt.Sprintf(`&%sStruct{
 		client: %sClient{
@@ -68,7 +61,7 @@ func (b *baseStruct) constructExpr(iface *astinfo.Interface, file *astinfo.Gened
 				rpcLogger: &rpclogger,%s
 			},
 		},
-	}`, iface.InterfaceName, clientPrefix, host, header)
+	}`, iface.InterfaceName, b.Name, host, header)
 }
 
 var rpcCommonGenerated bool

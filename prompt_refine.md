@@ -1,3 +1,13 @@
+## 2026-12-15 22:31:00
+
+1. ok,optimize the code now;';
+2. Make the three RPC client types unexported and use the lowercase name directly.;
+
+## 2026-12-15 22:29:00
+
+1. I want to say the the the three *Client don't need to be expoted, so lowercase name is enough, am i right?;
+2. The three `*Client` types do not need to be exported, so a lowercase name is enough. Is that correct?;
+
 ## 2026-12-15 22:28:00
 
 1. does exportClientPrefix needed? or just use inside;

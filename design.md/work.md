@@ -1,3 +1,10 @@
+## 2026-12-15 22:31:00
+
+- **Work item:** unexport rpc client types
+- **Result:** generated prpcClient, srpcClient, and restrpcClient stay in package gen, and Name is used directly in the client expression
+- **Docs:** none
+- **Commit:** keep rpc client types inside the gen package
+
 ## 2026-12-15 22:16:00
 
 - **Work item:** rpc header on prpc, srpc, and restrpc

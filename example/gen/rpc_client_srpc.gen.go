@@ -29,13 +29,13 @@ func (e SrpcError) GetErrorCode() int {
 	return e.Code
 }
 
-type SrpcClient struct {
+type srpcClient struct {
 	RestfulClient
 }
 
 // SendRequest calls a servlet-style method through RestfulClient.
 // It posts the request object, logs the JSON body, sets Content-Type, and decodes {code,msg,obj} from the body for any HTTP status.
-func (client *SrpcClient) SendRequest(ctx context.Context, name string, parameter any, result any) error {
+func (client *srpcClient) SendRequest(ctx context.Context, name string, parameter any, result any) error {
 	reqURL := client.Prefix + name
 	raw, err := client.marshalRequest(parameter)
 	if err != nil {
@@ -60,7 +60,7 @@ func (client *SrpcClient) SendRequest(ctx context.Context, name string, paramete
 }
 
 type BookClientStruct struct {
-	client SrpcClient
+	client srpcClient
 }
 
 func (receiver *BookClientStruct) GetBook(ctx context.Context, req *biz.GetBookRequest) (obj *biz.GetBookResponse, err error) {
@@ -85,7 +85,7 @@ func initSrpcClient() {
 
 	biz.BookSvcWithPrefix = func(prefix string) biz.BookClient {
 		return &BookClientStruct{
-			client: SrpcClient{
+			client: srpcClient{
 				RestfulClient: RestfulClient{
 					Prefix:    prefix,
 					rpcLogger: &rpclogger,

@@ -14,7 +14,7 @@ type PrpcGen struct {
 }
 
 // NewPrpcGen creates the prpc client generator.
-// It sets Name to prpc, which GetName returns and ConstructExpr turns into PrpcClient.
+// It sets Name to prpc, which GetName returns and ConstructExpr turns into prpcClient.
 func NewPrpcGen() *PrpcGen {
 	return &PrpcGen{baseStruct: baseStruct{Name: "prpc"}}
 }
@@ -22,7 +22,7 @@ func NewPrpcGen() *PrpcGen {
 func (prpc *PrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile) error {
 	var sb strings.Builder
 	className := class.InterfaceName + "Struct"
-	sb.WriteString("type " + className + " struct {\nclient PrpcClient\n}\n")
+	sb.WriteString("type " + className + " struct {\nclient prpcClient\n}\n")
 	file.AddBuilder(&sb)
 	// 生成rpc strutct 代码；
 	for _, servlet := range class.Methods {
@@ -130,13 +130,13 @@ func (prpc *PrpcGen) GenerateCommon(file *astinfo.GenedFile) {
 	file.GetImport(astbasic.SimplePackage("net/http", "http"))
 	var content strings.Builder
 	content.WriteString(`
-type PrpcClient struct {
+type prpcClient struct {
 	RestfulClient
 }
 
 // SendRequest calls a prpc method through RestfulClient.
 // It posts the argument array, logs the JSON body, sets Content-Type, and decodes {c,o} from the body for any HTTP status.
-func (client *PrpcClient) SendRequest(ctx context.Context, name string, array []any) RpcResult {
+func (client *prpcClient) SendRequest(ctx context.Context, name string, array []any) RpcResult {
 	reqURL := client.Prefix + name
 	raw, err := client.marshalRequest(array)
 	if err != nil {

@@ -17,7 +17,7 @@ type SrpcGen struct {
 }
 
 // NewSrpcGen creates the srpc client generator.
-// It sets Name to srpc, which GetName returns and ConstructExpr turns into SrpcClient.
+// It sets Name to srpc, which GetName returns and ConstructExpr turns into srpcClient.
 func NewSrpcGen() *SrpcGen {
 	return &SrpcGen{baseStruct: baseStruct{Name: "srpc"}}
 }
@@ -25,7 +25,7 @@ func NewSrpcGen() *SrpcGen {
 func (srpc *SrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile) error {
 	var sb strings.Builder
 	className := class.InterfaceName + "Struct"
-	sb.WriteString("type " + className + " struct {\nclient SrpcClient\n}\n")
+	sb.WriteString("type " + className + " struct {\nclient srpcClient\n}\n")
 	file.AddBuilder(&sb)
 	for _, method := range class.Methods {
 		srpc.genRpcClientCode(file, className, method)
@@ -163,13 +163,13 @@ func (e SrpcError) GetErrorCode() int {
 	return e.Code
 }
 
-type SrpcClient struct {
+type srpcClient struct {
 	RestfulClient
 }
 
 // SendRequest calls a servlet-style method through RestfulClient.
 // It posts the request object, logs the JSON body, sets Content-Type, and decodes {code,msg,obj} from the body for any HTTP status.
-func (client *SrpcClient) SendRequest(ctx context.Context, name string, parameter any, result any) error {
+func (client *srpcClient) SendRequest(ctx context.Context, name string, parameter any, result any) error {
 	reqURL := client.Prefix + name
 	raw, err := client.marshalRequest(parameter)
 	if err != nil {
@@ -204,7 +204,7 @@ func initSrpcClient() {
 	{{range .RpcFields}}
 	{{.ImportName}}.{{.FieldName}}WithPrefix = func(prefix string) {{.ImportName}}.{{.TypeName}} {
 		return &{{.TypeName}}Struct{
-			client: SrpcClient{
+			client: srpcClient{
 				RestfulClient: RestfulClient{
 					Prefix: prefix,
 					rpcLogger: &rpclogger,{{.Header}}

@@ -13,7 +13,7 @@ type RestrpcGen struct {
 }
 
 // NewRestrpcGen creates the restrpc client generator.
-// It sets Name to restrpc, which GetName returns and ConstructExpr turns into RestrpcClient.
+// It sets Name to restrpc, which GetName returns and ConstructExpr turns into restrpcClient.
 func NewRestrpcGen() *RestrpcGen {
 	return &RestrpcGen{baseStruct: baseStruct{Name: "restrpc"}}
 }
@@ -24,7 +24,7 @@ func (r *RestrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile)
 	}
 	var sb strings.Builder
 	className := class.InterfaceName + "Struct"
-	sb.WriteString("type " + className + " struct {\nclient RestrpcClient\n}\n")
+	sb.WriteString("type " + className + " struct {\nclient restrpcClient\n}\n")
 	file.AddBuilder(&sb)
 	for _, method := range class.Methods {
 		r.genRpcClientCode(file, className, method)
@@ -157,13 +157,13 @@ func (e *RestError) GetErrorCode() int {
 	return e.StatusCode
 }
 
-type RestrpcClient struct {
+type restrpcClient struct {
 	RestfulClient
 }
 
 // calcUrl appends parameter fields to the restrpc path as a query string.
 // A nil parameter returns name unchanged.
-func (client *RestrpcClient) calcUrl(ctx context.Context, name string, parameter any) (string, error) {
+func (client *restrpcClient) calcUrl(ctx context.Context, name string, parameter any) (string, error) {
 	path := name
 	if parameter != nil {
 		query, qerr := restrpcEncodeQuery(parameter)
@@ -184,7 +184,7 @@ func (client *RestrpcClient) calcUrl(ctx context.Context, name string, parameter
 
 // SendRequest calls a RESTful method through RestfulClient.
 // It turns a non-2xx status into *RestError and decodes a 2xx body into result. GET and HEAD send no body; the caller passes a path from calcUrl.
-func (client *RestrpcClient) SendRequest(ctx context.Context, method, name string, parameter any, result any) error {
+func (client *restrpcClient) SendRequest(ctx context.Context, method, name string, parameter any, result any) error {
 	var request io.Reader
 	if method != http.MethodGet && method != http.MethodHead {
 		raw, merr := client.marshalRequest(parameter)

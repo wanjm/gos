@@ -67,7 +67,7 @@ func TestSrpcConstructExprUsesHostCall(t *testing.T) {
 	iface.Comment.Host = `"http://live"`
 	file := astbasic.CreateGenedFile("wire")
 	got := NewSrpcGen().ConstructExpr(iface, file)
-	if !strings.Contains(got, "client: SrpcClient{") {
+	if !strings.Contains(got, "client: srpcClient{") {
 		t.Fatalf("missing client type: %s", got)
 	}
 	if !strings.Contains(got, "Prefix: \"http://live\"") {

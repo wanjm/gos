@@ -76,7 +76,7 @@ func initVariable() {
 		DbName:  "note_log",
 	}
 	__global_biz_bookClient = &BookClientStruct{
-		client: SrpcClient{
+		client: srpcClient{
 			RestfulClient: RestfulClient{
 				Prefix:    biz.GetBookHost(),
 				rpcLogger: &rpclogger,
@@ -84,7 +84,7 @@ func initVariable() {
 		},
 	}
 	__global_biz_orderClient = &OrderClientStruct{
-		client: RestrpcClient{
+		client: restrpcClient{
 			RestfulClient: RestfulClient{
 				Prefix:    biz.GetOrderHost(),
 				rpcLogger: &rpclogger,
@@ -92,7 +92,7 @@ func initVariable() {
 		},
 	}
 	__global_biz_tokenClient = &TokenClientStruct{
-		client: PrpcClient{
+		client: prpcClient{
 			RestfulClient: RestfulClient{
 				Prefix:    biz.GetTokenHost(),
 				rpcLogger: &rpclogger,
