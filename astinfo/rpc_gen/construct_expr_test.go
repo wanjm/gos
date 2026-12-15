@@ -19,7 +19,7 @@ func TestPrpcConstructExpr(t *testing.T) {
 	iface.Comment.Host = "GetHost()"
 	iface.Comment.Header = "InitHeader"
 	file := astbasic.CreateGenedFile("wire")
-	got := (&PrpcGen{}).ConstructExpr(iface, file)
+	got := NewPrpcGen().ConstructExpr(iface, file)
 	if !strings.Contains(got, "&JsinternalStruct{") {
 		t.Fatalf("missing struct literal: %s", got)
 	}
@@ -44,7 +44,10 @@ func TestSrpcConstructExprUsesHostCall(t *testing.T) {
 	}
 	iface.Comment.Host = `"http://live"`
 	file := astbasic.CreateGenedFile("wire")
-	got := (&SrpcGen{}).ConstructExpr(iface, file)
+	got := NewSrpcGen().ConstructExpr(iface, file)
+	if !strings.Contains(got, "client: SrpcClient{") {
+		t.Fatalf("missing client type: %s", got)
+	}
 	if !strings.Contains(got, "Prefix: \"http://live\"") {
 		t.Fatalf("quoted host should be copied: %s", got)
 	}

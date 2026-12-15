@@ -1,3 +1,9 @@
+## 2026-12-15 22:08:07
+
+1. add a baseStruct for rpcGen, and has Name field, ConstructExpr which only from the client:%sClient; of which is the value of Name, GetName also returns "Name"
+add one NewXXX function for each rpcGen, in which construct three instance for each, and call this construct function in main.go;
+2. Add a base struct for the RPC generators with a Name field. Its ConstructExpr builds the client as `%sClient`, where `%s` is Name, and GetName returns Name. Add a New function for each RPC generator that constructs that generator, and call those constructors from main.go.;
+
 ## 2026-12-15 22:02:34
 
 1. For the code present, we get this error: Inefficient string concatenation in call to WriteString. Fix it, verify, and then give a concise explanation. @gos/astinfo/rpc_gen/common.go:29-32;

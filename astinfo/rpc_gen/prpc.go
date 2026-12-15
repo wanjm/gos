@@ -12,10 +12,13 @@ import (
 )
 
 type PrpcGen struct {
+	baseStruct
 }
 
-func (prpc *PrpcGen) GetName() string {
-	return "prpc"
+// NewPrpcGen creates the prpc client generator.
+// It sets Name to prpc, which GetName returns and ConstructExpr turns into PrpcClient.
+func NewPrpcGen() *PrpcGen {
+	return &PrpcGen{baseStruct: baseStruct{Name: "prpc"}}
 }
 
 func (prpc *PrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile) error {
@@ -31,27 +34,15 @@ func (prpc *PrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile)
 }
 
 // ConstructExpr builds the prpc client value for one interface.
-// It returns &NameStruct{...} for assignment to the interface variable.
+// It uses the shared NameClient expression and adds the header function when one is set.
 func (prpc *PrpcGen) ConstructExpr(iface *astinfo.Interface, file *astinfo.GenedFile) string {
-	host := clientHostExpr(iface, file)
 	impt := file.GetImport(&iface.GoSource.Pkg.PkgBasic)
 	headerFunc, err := prpcHeaderExpr(iface.Comment.Header, impt.Name)
 	if err != nil {
 		fmt.Printf("%s on %s\n", err.Error(), iface.InterfaceName)
 		os.Exit(1)
 	}
-	header := ""
-	if headerFunc != "" {
-		header = "\n\t\t\theader: " + headerFunc + ","
-	}
-	return fmt.Sprintf(`&%sStruct{
-		client: PrpcClient{
-			RestfulClient: RestfulClient{
-				Prefix: %s,
-				rpcLogger: &rpclogger,%s
-			},
-		},
-	}`, iface.InterfaceName, host, header)
+	return prpc.constructExpr(iface, file, headerFunc)
 }
 
 // prpcHeaderExpr turns a prpc header= name into a function value in the interface package.

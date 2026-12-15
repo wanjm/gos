@@ -1,7 +1,6 @@
 package rpcgen
 
 import (
-	"fmt"
 	"log"
 	"sort"
 	"strings"
@@ -12,10 +11,13 @@ import (
 )
 
 type SrpcGen struct {
+	baseStruct
 }
 
-func (srpc *SrpcGen) GetName() string {
-	return "srpc"
+// NewSrpcGen creates the srpc client generator.
+// It sets Name to srpc, which GetName returns and ConstructExpr turns into SrpcClient.
+func NewSrpcGen() *SrpcGen {
+	return &SrpcGen{baseStruct: baseStruct{Name: "srpc"}}
 }
 
 func (srpc *SrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile) error {
@@ -28,20 +30,6 @@ func (srpc *SrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile)
 	}
 	srpc.genWithPrefix(file, class, className)
 	return nil
-}
-
-// ConstructExpr builds the srpc client value for one interface.
-// It returns &NameStruct{...} for assignment to the interface variable.
-func (srpc *SrpcGen) ConstructExpr(iface *astinfo.Interface, file *astinfo.GenedFile) string {
-	host := clientHostExpr(iface, file)
-	return fmt.Sprintf(`&%sStruct{
-		client: SrpcClient{
-			RestfulClient: RestfulClient{
-				Prefix: %s,
-				rpcLogger: &rpclogger,
-			},
-		},
-	}`, iface.InterfaceName, host)
 }
 
 // genWithPrefix 为 SRPC 客户端生成 WithPrefix。

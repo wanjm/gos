@@ -3,10 +3,58 @@ package rpcgen
 import (
 	"fmt"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/wanjm/gos/astbasic"
 	"github.com/wanjm/gos/astinfo"
 )
+
+// baseStruct is the shared identity of the prpc, srpc, and restrpc generators.
+// Name is the client kind, and the generated client type is that name plus Client.
+type baseStruct struct {
+	Name string
+}
+
+// GetName returns the client kind stored in Name.
+// Callers match it to @gos type=prpc, srpc, or restrpc.
+func (b *baseStruct) GetName() string {
+	return b.Name
+}
+
+// ConstructExpr builds the rpc client value for one interface.
+// The client type is Name with an initial capital plus Client, such as PrpcClient from prpc.
+func (b *baseStruct) ConstructExpr(iface *astinfo.Interface, file *astinfo.GenedFile) string {
+	return b.constructExpr(iface, file, "")
+}
+
+// constructExpr builds &IfaceStruct{client: NameClient{...}}.
+// headerFunc is written inside RestfulClient when the caller names a header function.
+func (b *baseStruct) constructExpr(iface *astinfo.Interface, file *astinfo.GenedFile, headerFunc string) string {
+	host := clientHostExpr(iface, file)
+	header := ""
+	if headerFunc != "" {
+		header = "\n\t\t\theader: " + headerFunc + ","
+	}
+	return fmt.Sprintf(`&%sStruct{
+		client: %sClient{
+			RestfulClient: RestfulClient{
+				Prefix: %s,
+				rpcLogger: &rpclogger,%s
+			},
+		},
+	}`, iface.InterfaceName, exportClientPrefix(b.Name), host, header)
+}
+
+// exportClientPrefix turns a client kind into the generated type prefix.
+// prpc becomes Prpc, so the client type is PrpcClient.
+func exportClientPrefix(name string) string {
+	if name == "" {
+		return name
+	}
+	r, size := utf8.DecodeRuneInString(name)
+	return string(unicode.ToUpper(r)) + name[size:]
+}
 
 var rpcCommonGenerated bool
 

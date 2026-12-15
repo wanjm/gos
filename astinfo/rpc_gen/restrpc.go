@@ -1,7 +1,6 @@
 package rpcgen
 
 import (
-	"fmt"
 	"strings"
 	"text/template"
 
@@ -10,10 +9,13 @@ import (
 )
 
 type RestrpcGen struct {
+	baseStruct
 }
 
-func (r *RestrpcGen) GetName() string {
-	return "restrpc"
+// NewRestrpcGen creates the restrpc client generator.
+// It sets Name to restrpc, which GetName returns and ConstructExpr turns into RestrpcClient.
+func NewRestrpcGen() *RestrpcGen {
+	return &RestrpcGen{baseStruct: baseStruct{Name: "restrpc"}}
 }
 
 func (r *RestrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile) error {
@@ -236,20 +238,6 @@ func restrpcEncodeQuery(parameter any) (string, error) {
 }
 `)
 	file.AddBuilder(&content)
-}
-
-// ConstructExpr builds the restrpc client value for one interface.
-// It returns &NameStruct{...} for assignment to the interface variable.
-func (r *RestrpcGen) ConstructExpr(iface *astinfo.Interface, file *astinfo.GenedFile) string {
-	host := clientHostExpr(iface, file)
-	return fmt.Sprintf(`&%sStruct{
-		client: RestrpcClient{
-			RestfulClient: RestfulClient{
-				Prefix: %s,
-				rpcLogger: &rpclogger,
-			},
-		},
-	}`, iface.InterfaceName, host)
 }
 
 // InitClientVariable no longer assigns a package global for restrpc.
