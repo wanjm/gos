@@ -100,9 +100,7 @@ func (logger *defaultRpcLogger) LogResponse(_ context.Context, url, response str
 func (logger *defaultRpcLogger) LogError(_ context.Context, url, err string) {
 	fmt.Printf("Error in '%s' err=%s\n", url, err)
 }
-`)
-	content.WriteString(rpcLoggerVar(file))
-	content.WriteString(`
+
 // RestfulClient is the shared HTTP caller for prpc, srpc, and restrpc.
 type RestfulClient struct {
 	Prefix    string
@@ -152,6 +150,7 @@ func (client *RestfulClient) Exchange(ctx context.Context, method, name string, 
 	return resp.StatusCode, responseBody, nil
 }
 `)
+	content.WriteString(rpcLoggerVar(file))
 	file.AddBuilder(&content)
 	file.Save()
 }

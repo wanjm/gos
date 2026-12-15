@@ -27,8 +27,6 @@ func (logger *defaultRpcLogger) LogError(_ context.Context, url, err string) {
 	fmt.Printf("Error in '%s' err=%s\n", url, err)
 }
 
-var rpclogger defaultRpcLogger
-
 // RestfulClient is the shared HTTP caller for prpc, srpc, and restrpc.
 type RestfulClient struct {
 	Prefix    string
@@ -77,3 +75,5 @@ func (client *RestfulClient) Exchange(ctx context.Context, method, name string, 
 	resp.Body.Close()
 	return resp.StatusCode, responseBody, nil
 }
+
+var rpclogger defaultRpcLogger

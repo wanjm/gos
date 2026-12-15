@@ -1,3 +1,13 @@
+## 2026-12-15 22:44:52
+
+1. redo the work;
+2. Redo the previous change: move the middle WriteString to the end and merge the other two WriteString calls into one.;
+
+## 2026-12-15 22:41:00
+
+1. is InitClientVariable still needed?;
+2. Is `InitClientVariable` still needed?;
+
 ## 2026-12-15 22:31:00
 
 1. ok,optimize the code now;';
