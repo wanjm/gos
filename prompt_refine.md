@@ -1,3 +1,8 @@
+## 2026-12-15 22:02:34
+
+1. For the code present, we get this error: Inefficient string concatenation in call to WriteString. Fix it, verify, and then give a concise explanation. @gos/astinfo/rpc_gen/common.go:29-32;
+2. Fix the "Inefficient string concatenation in call to WriteString" diagnostic in `astinfo/rpc_gen/common.go` (around lines 29–32), verify the fix, and then give a concise explanation.;
+
 ## 2026-12-14 22:06:00
 
 1. who to run the test;
