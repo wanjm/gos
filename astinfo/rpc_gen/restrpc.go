@@ -198,11 +198,13 @@ type restrpcClient struct {
 }
 ` + genURLFunc + `
 // SendRequest calls a RESTful method through RestfulClient.
-// It turns a non-2xx status into *RestError and decodes a 2xx body into result. GET and HEAD send no body; the caller passes a path from genUrl.
+// It logs the call, sets Content-Type on a JSON body, turns a non-2xx status into *RestError, and decodes a 2xx body into result. GET and HEAD send no body; the caller passes a path from genUrl.
 func (client *restrpcClient) SendRequest(ctx context.Context, method, name string, parameter any, result any) error {
 	var request io.Reader
+	var raw []byte
 	if method != http.MethodGet && method != http.MethodHead {
-		raw, merr := client.marshalRequest(parameter)
+		var merr error
+		raw, merr = client.marshalRequest(parameter)
 		if merr != nil {
 			return merr
 		}
@@ -210,11 +212,16 @@ func (client *restrpcClient) SendRequest(ctx context.Context, method, name strin
 			request = bytes.NewReader(raw)
 		}
 	}
-	status, responseBody, err := client.Exchange(ctx, method, name, request, nil)
+	reqURL := client.Prefix + name
+	client.rpcLogger.LogRequest(ctx, reqURL, string(raw))
+	status, responseBody, err := client.Exchange(ctx, method, name, request, func(req *http.Request) {
+		if raw != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
+	})
 	if err != nil {
 		return err
 	}
-	reqURL := client.Prefix + name
 	if status < 200 || status >= 300 {
 		restErr := &RestError{
 			StatusCode: status,
