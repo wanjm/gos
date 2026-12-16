@@ -26,7 +26,7 @@ func (manager *RpcClientManager) registerClientGen(gen ...ClientGen) {
 }
 
 // Generate writes rpc client structs for every typed client interface.
-// Package globals of that interface are kept only for srpc WithPrefix and restrpc assignment.
+// Package globals of that interface are kept only for srpc WithPrefix.
 func (manager *RpcClientManager) Generate(file *GenedFile) error {
 	project := GlobalProject
 	var clients map[string][]*Interface = map[string][]*Interface{}

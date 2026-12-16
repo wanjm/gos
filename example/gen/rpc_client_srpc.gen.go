@@ -6,6 +6,7 @@ import (
 	context "context"
 	json "encoding/json"
 	biz "github.com/wan_jm/servlet_example/biz"
+	http "net/http"
 )
 
 // SrpcError is the JSON body of an srpc call.
@@ -28,14 +29,23 @@ func (e SrpcError) GetErrorCode() int {
 	return e.Code
 }
 
-type SrpcClient struct {
+type srpcClient struct {
 	RestfulClient
 }
 
 // SendRequest calls a servlet-style method through RestfulClient.
-// It posts the request object and decodes {code,msg,obj} from the body for any HTTP status.
-func (client *SrpcClient) SendRequest(ctx context.Context, name string, parameter any, result any) error {
-	_, responseBody, err := client.Exchange(ctx, "POST", name, parameter)
+// It posts the request object, logs the JSON body, sets Content-Type, and decodes {code,msg,obj} from the body for any HTTP status.
+func (client *srpcClient) SendRequest(ctx context.Context, name string, parameter any, result any) error {
+	reqURL := client.Prefix + name
+	raw, err := client.marshalRequest(parameter)
+	if err != nil {
+		client.rpcLogger.LogError(ctx, reqURL, err.Error())
+		return err
+	}
+	client.rpcLogger.LogRequest(ctx, reqURL, string(raw))
+	_, responseBody, err := client.Exchange(ctx, "POST", name, bytes.NewReader(raw), func(req *http.Request) {
+		req.Header.Set("Content-Type", "application/json")
+	})
 	if err != nil {
 		return err
 	}
@@ -50,7 +60,7 @@ func (client *SrpcClient) SendRequest(ctx context.Context, name string, paramete
 }
 
 type BookClientStruct struct {
-	client SrpcClient
+	client srpcClient
 }
 
 func (receiver *BookClientStruct) GetBook(ctx context.Context, req *biz.GetBookRequest) (obj *biz.GetBookResponse, err error) {
@@ -64,7 +74,7 @@ func (receiver *BookClientStruct) ListBook(ctx context.Context, req *biz.GetBook
 }
 
 // WithPrefix 返回指向 prefix 的同接口客户端。
-// 它复制 logger 并改写 Prefix，不修改原客户端。
+// 它复制 logger 和 header，并改写 Prefix，不修改原客户端。
 func (receiver *BookClientStruct) WithPrefix(prefix string) biz.BookClient {
 	cloned := *receiver
 	cloned.client.Prefix = prefix
@@ -75,7 +85,7 @@ func initSrpcClient() {
 
 	biz.BookSvcWithPrefix = func(prefix string) biz.BookClient {
 		return &BookClientStruct{
-			client: SrpcClient{
+			client: srpcClient{
 				RestfulClient: RestfulClient{
 					Prefix:    prefix,
 					rpcLogger: &rpclogger,

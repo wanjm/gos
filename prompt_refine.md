@@ -1,3 +1,184 @@
+## 2026-12-15 22:44:52
+
+1. redo the work;
+2. Redo the previous change: move the middle WriteString to the end and merge the other two WriteString calls into one.;
+
+## 2026-12-15 22:41:00
+
+1. is InitClientVariable still needed?;
+2. Is `InitClientVariable` still needed?;
+
+## 2026-12-15 22:31:00
+
+1. ok,optimize the code now;';
+2. Make the three RPC client types unexported and use the lowercase name directly.;
+
+## 2026-12-15 22:29:00
+
+1. I want to say the the the three *Client don't need to be expoted, so lowercase name is enough, am i right?;
+2. The three `*Client` types do not need to be exported, so a lowercase name is enough. Is that correct?;
+
+## 2026-12-15 22:28:00
+
+1. does exportClientPrefix needed? or just use inside;
+2. Is `exportClientPrefix` needed, or should that logic be used inside its only caller?;
+
+## 2026-12-15 22:18:28
+
+1. move line 96 to then end so the other two WrinteString can be merge to one;
+2. Move line 96 to the end so the other two WriteString calls can be merged into one.;
+
+## 2026-12-15 22:15:00
+
+1. make three xxGen support header function;
+2. Make prpc, srpc, and restrpc generators all support the header function.;
+
+## 2026-12-15 22:08:07
+
+1. add a baseStruct for rpcGen, and has Name field, ConstructExpr which only from the client:%sClient; of which is the value of Name, GetName also returns "Name"
+add one NewXXX function for each rpcGen, in which construct three instance for each, and call this construct function in main.go;
+2. Add a base struct for the RPC generators with a Name field. Its ConstructExpr builds the client as `%sClient`, where `%s` is Name, and GetName returns Name. Add a New function for each RPC generator that constructs that generator, and call those constructors from main.go.;
+
+## 2026-12-15 22:02:34
+
+1. For the code present, we get this error: Inefficient string concatenation in call to WriteString. Fix it, verify, and then give a concise explanation. @gos/astinfo/rpc_gen/common.go:29-32;
+2. Fix the "Inefficient string concatenation in call to WriteString" diagnostic in `astinfo/rpc_gen/common.go` (around lines 29–32), verify the fix, and then give a concise explanation.;
+
+## 2026-12-14 22:06:00
+
+1. who to run the test;
+2. How do I run the test?;
+
+## 2026-12-13 23:13:00
+
+1. why change the code, we just need to add test case;
+2. Keep the example regression isolated to test code; do not modify production code solely to support the test.;
+
+## 2026-12-13 22:58:00
+
+1. ok,build the code;
+2. Implement the example generation regression test described in `design.md/example-gen-test.md`.;
+
+## 2026-12-13 22:03:00
+
+1. shall we write test case from the real code instead of directly generate the data.;
+2. Should these tests be written from real Go source instead of constructing the data structures directly?;
+
+## 2026-12-13 22:00:00
+
+1. so how to fix it?;
+2. Fix `TestCollectRpcClientWiresInterfaceField` so `collectAutofillVars` can see the prpc package.;
+
+## 2026-12-13 21:43:00
+
+1. add comments for TestCollectRpcClientWiresInterfaceField; what is the input and output of the test code;
+2. Add comments to `TestCollectRpcClientWiresInterfaceField` that show the test input and the expected output.;
+
+## 2026-12-13 21:38:00
+
+1. then is the test cases right?;
+2. Are those failing test cases correct?;
+
+## 2026-12-13 21:28:00
+
+1. test all the cases again please;
+2. Run the full test suite again.;
+
+## 2026-12-13 21:26:00
+
+1. then we add all the pacakges;
+2. Add every parsed package to `SortedPackageNames`.;
+
+## 2026-12-13 21:22:00
+
+1. can i add all pkg to SortedPackageNames, why should some be filtered;
+2. Can every package be added to `SortedPackageNames`, and why are some packages filtered out?;
+
+## 2026-12-13 21:18:00
+
+1. how to fix this;
+2. Fix the last `TestAutoGlobalVarAssignsInstance` case so a package that only has a `@gos auto` global variable is still included in generation.;
+
+## 2026-12-13 10:59:00
+
+1. show me the reason why the last test case of    TestAutoGlobalVarAssignsInstance  failed, do we supported it?;
+2. Explain why the last test case of `TestAutoGlobalVarAssignsInstance` fails, and whether that case is supported.;
+
+## 2026-12-13 10:41:00
+
+1. also add example what the input like and the expected output;
+2. Also add an example of the input and the expected output for each test case.;
+
+## 2026-12-13 10:39:00
+
+1. please add comments for each test cases;
+2. Add a comment to each test case.;
+
+## 2026-12-13 09:59:00
+
+1. please explain to what does TestAutoGlobalVarAssignsInstance do, what did it test, and use this for example and show me how to write test code; answer in chinese;
+2. Explain what `TestAutoGlobalVarAssignsInstance` does and what it verifies. Use it as an example to show how to write test code. Answer in Chinese.;
+
+## 2026-12-13 09:48:00
+
+1. gos is almost written by AI viber coding, how can i control it , make sure it is still goes the direction as i expected, and the code     and the data struct is still as i wanted.
+what can i do to make sure it is correct;;
+2. gos was written almost entirely through AI-assisted vibe coding. How can I keep it aligned with my intended direction and ensure the generated code and data structures remain correct?;
+
+## 2026-12-12 23:00:00
+
+1. extract initVariable and globalVariagble and Prepare from goservlet_projectr.gen.go to  varaialbe.gen.go , and geneate goservlet_project.gen.go when needed, when there is no server api, don't generate it;;
+2. Move `initVariable`, generated global variables, and `Prepare` from `goservlet_project.gen.go` into `variable.gen.go`. Generate `goservlet_project.gen.go` only when server APIs exist;;
+
+## 2026-12-12 22:27:00
+
+1. Go Client Export Product Design
+
+Implement the plan as specified, it is attached for your reference. Do NOT edit the plan file itself.
+
+To-do's from the plan have already been created. Do not create them again. Mark them as in_progress as you work, starting with the first one. Don't stop until you have completed all the to-dos.;
+2. Implement the attached Go Client Export product design without editing the plan file. Use the existing to-dos, mark each one in progress as work begins, and continue until all to-dos are complete.;
+
+## 2026-12-12 22:01:00
+
+1. 1. update gos now and commit; 2. fix your other suggestions only in the example generated code;;
+2. 1. Update gos to generate `NewRequestWithContext` and commit that change. 2. Apply the remaining agreed improvements only to the example-generated code;
+
+## 2026-12-12 22:00:00
+
+1. 1. prpc and srpc must return json,so there is no error; 2. use NewRequestWithContext 3. only update exmaple geneated code first;;
+2. 1. PRPC and SRPC must return JSON, so do not change their decoding behavior. 2. Use `NewRequestWithContext`. 3. Update only the example-generated code first;
+
+## 2026-12-12 21:57:00
+
+1. please review the generated, are there any optimization suggestions?;
+2. Please review the generated RPC code and suggest any worthwhile optimizations;
+
+## 2026-12-12 21:48:00
+
+1. in previouse changes, *.gen.go is updated, please change code of gos to make it gen the code as i optimized in example/*.gen.go;
+2. In the previous changes, the generated `*.gen.go` files were optimized manually. Update gos's generator so it produces the same optimized code shown in `example/gen/*.gen.go`;
+
+## 2026-12-12 17:25:00
+
+1. 1. calcUrl no need to check method, just do it; 2. move log out of SendRequest of RestrpcClient, add it to prpcClient and srpcClient; 3. setContent type in prpcClient and srpcClient;
+2. 1. Do not check the HTTP method in calcUrl; always append the query. 2. Move request logging out of RestrpcClient.SendRequest and add it to PrpcClient and SrpcClient. 3. Set Content-Type in PrpcClient and SrpcClient.;
+
+## 2026-12-12 13:37:00
+
+1. let's rearch Exchange, change request to be io.Reader; 1. split only the @gos/example/gen/rpc_common.gen.go 47~55 to a new function and let it be called in SendReuest of rpccient and srpcclient; 2. add a new method calcUrl , whose code is from line 52 to 66; 3. when generate code of interface, call mehod calcUrl as needed; modify the code of gen code of example first, if ok, let change the code of gos to generate this;
+2. Refactor Exchange so its request parameter is an io.Reader. 1. Extract only lines 47–55 of gos/example/gen/rpc_common.gen.go into a new function, and call it from SendRequest in the prpc client and the srpc client. 2. Add a method calcUrl using lines 52–66 of gos/example/gen/rpc_client_restrpc.gen.go. 3. When generating interface client methods, call calcUrl when needed. Change the example generated code first; if that looks right, change gos so it generates this form.;
+
+## 2026-12-12 13:18:00
+
+1. what is the generated code like? is thre test cases in example?;
+2. What does the generated restrpc code look like? Are there test cases in the example?;
+
+## 2026-12-12 13:16:00
+
+1. does restrpc support "GET";
+2. Does restrpc support the HTTP GET method?;
+
 ## 2026-12-04 15:25:00
 
 1. Get***Set should return an array;

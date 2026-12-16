@@ -148,6 +148,8 @@ func (im *InitManager) Generate(goGenerated *GenedFile) error {
 	definition.WriteString(")\n")
 
 	// Write initialization calls in dependency order (original readyNode order)
+	call.WriteString("// initVariable constructs generated dependency values.\n")
+	call.WriteString("// It initializes dependencies in topological order and fills annotated globals.\n")
 	call.WriteString("func initVariable() {\n")
 	for _, node := range im.readyNode {
 		if node.returnVariableName != "" {
@@ -198,6 +200,8 @@ func (im *InitManager) GenterateTestCode(goGenerated *GenedFile) {
 var nameValue map[string]interface{}
 var typeValue map[reflect.Type]interface{}
 
+// GetValue fills a pointer from the generated type lookup.
+// It leaves non-pointers, nil pointers, and unknown types unchanged.
 func GetValue(value any) {
 	// 检查是否为指针类型（否则无法设置值）
 	val := reflect.ValueOf(value)
@@ -212,10 +216,14 @@ func GetValue(value any) {
 		val.Elem().Set(reflect.ValueOf(v))
 	}
 }
-// GetValueByName
+// GetValueByName returns a generated dependency by its configured name.
+// It reads the name lookup populated by Prepare.
 func GetValueByName(name string) any {
 	return nameValue[name]
 }
+
+// prepareVariable rebuilds generated dependency lookup maps.
+// It indexes initialized values by configured name and reflected type.
 func prepareVariable() {
 	typeValue = make(map[reflect.Type]interface{})
 	nameValue = make(map[string]interface{})
@@ -323,7 +331,7 @@ func (g *rpcClientGenerator) GetInfo() string {
 	return "rpc client " + g.iface.IDName()
 }
 
-// collectRpcClients registers one provider for each prpc or srpc interface.
+// collectRpcClients registers one provider for each prpc, srpc, or restrpc interface.
 // The provider is keyed by the interface type so fields and globals of that type can wire it.
 func (im *InitManager) collectRpcClients(dependNode []*DependNode, waiting VariableMap) []*DependNode {
 	pkgNames := make([]string, 0, len(im.project.Packages))
@@ -343,7 +351,7 @@ func (im *InitManager) collectRpcClients(dependNode []*DependNode, waiting Varia
 			if !ok {
 				continue
 			}
-			if iface.Comment.Type != Prpc && iface.Comment.Type != Srpc {
+			if iface.Comment.Type != Prpc && iface.Comment.Type != Srpc && iface.Comment.Type != Restrpc {
 				continue
 			}
 			node := waiting.addVGenerator(&rpcClientGenerator{iface: iface})
@@ -374,7 +382,7 @@ func (im *InitManager) isMainProject(modPath string) bool {
 }
 
 // collectAutofillVars finds package-level vars annotated with @gos auto.
-// A prpc or srpc interface variable is assigned only when it has that annotation.
+// A prpc, srpc, or restrpc interface variable is assigned only when it has that annotation.
 func (im *InitManager) collectAutofillVars() []*VarField {
 	p := im.project
 	var result []*VarField

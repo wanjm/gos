@@ -3,7 +3,7 @@ package rpcgen
 import "testing"
 
 func TestPrpcHeaderExpr(t *testing.T) {
-	got, err := prpcHeaderExpr("InitHeader", "prpc")
+	got, err := headerFuncExpr("InitHeader", "prpc")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -11,12 +11,12 @@ func TestPrpcHeaderExpr(t *testing.T) {
 		t.Fatalf("got %s", got)
 	}
 
-	got, err = prpcHeaderExpr("", "prpc")
+	got, err = headerFuncExpr("", "prpc")
 	if err != nil || got != "" {
 		t.Fatalf("empty header: got %q err %v", got, err)
 	}
 
-	if _, err = prpcHeaderExpr("InitHeader()", "prpc"); err == nil {
+	if _, err = headerFuncExpr("InitHeader()", "prpc"); err == nil {
 		t.Fatal("a call expression should be rejected")
 	}
 }

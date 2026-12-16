@@ -2,12 +2,67 @@ package rpcgen
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/wanjm/gos/astbasic"
 	"github.com/wanjm/gos/astinfo"
-	"github.com/wanjm/gos/astinfo/callable_gen"
 )
+
+// baseGen is the shared identity of the prpc, srpc, and restrpc generators.
+// Name is the client kind, and the generated client type is that name plus Client.
+type baseGen struct {
+	Name string
+}
+
+// GetName returns the client kind stored in Name.
+// Callers match it to @gos type=prpc, srpc, or restrpc.
+func (b *baseGen) GetName() string {
+	return b.Name
+}
+
+// ConstructExpr builds the rpc client value for one interface.
+// It assigns NameClient and, when header= names a function, sets RestfulClient.header to that function.
+func (b *baseGen) ConstructExpr(iface *astinfo.Interface, file *astinfo.GenedFile) string {
+	impt := file.GetImport(&iface.GoSource.Pkg.PkgBasic)
+	headerFunc, err := headerFuncExpr(iface.Comment.Header, impt.Name)
+	if err != nil {
+		fmt.Printf("%s on %s\n", err.Error(), iface.InterfaceName)
+		os.Exit(1)
+	}
+	return b.constructExpr(iface, file, headerFunc)
+}
+
+// headerFuncExpr turns header= into a function value in the interface package.
+// It returns an empty string when header is unset, and an error when the value is a call.
+func headerFuncExpr(header, importName string) (string, error) {
+	header = strings.TrimSpace(header)
+	if header == "" {
+		return "", nil
+	}
+	if strings.ContainsAny(header, "()") {
+		return "", fmt.Errorf("header %s must be a function name, not a call", header)
+	}
+	return importName + "." + header, nil
+}
+
+// constructExpr builds &IfaceStruct{client: nameClient{...}}.
+// headerFunc is written inside RestfulClient when the caller names a header function. Name is used as the unexported client type.
+func (b *baseGen) constructExpr(iface *astinfo.Interface, file *astinfo.GenedFile, headerFunc string) string {
+	host := clientHostExpr(iface, file)
+	header := ""
+	if headerFunc != "" {
+		header = "\n\t\t\theader: " + headerFunc + ","
+	}
+	return fmt.Sprintf(`&%sStruct{
+		client: %sClient{
+			RestfulClient: RestfulClient{
+				Prefix: %s,
+				rpcLogger: &rpclogger,%s
+			},
+		},
+	}`, iface.InterfaceName, b.Name, host, header)
+}
 
 var rpcCommonGenerated bool
 
@@ -19,11 +74,7 @@ func GenRpcCommon() {
 	}
 	rpcCommonGenerated = true
 
-	// Ensure build_in_common (with TraceIdNameInContext) is generated first
-	callable_gen.GenerateBuildInCommon()
-
 	file := astinfo.CreateGenedFile("rpc_common")
-	file.GetImport(astbasic.SimplePackage("bytes", "bytes"))
 	file.GetImport(astbasic.SimplePackage("context", "context"))
 	file.GetImport(astbasic.SimplePackage("encoding/json", "json"))
 	file.GetImport(astbasic.SimplePackage("fmt", "fmt"))
@@ -49,35 +100,33 @@ func (logger *defaultRpcLogger) LogResponse(_ context.Context, url, response str
 func (logger *defaultRpcLogger) LogError(_ context.Context, url, err string) {
 	fmt.Printf("Error in '%s' err=%s\n", url, err)
 }
-` + rpcLoggerVar(file) + `
+
 // RestfulClient is the shared HTTP caller for prpc, srpc, and restrpc.
 type RestfulClient struct {
 	Prefix    string
 	rpcLogger rpcLogger
-	// header adds request headers for this client. prpc sets the developer function named by header=.
+	// header adds request headers for this client. prpc, srpc, and restrpc set the developer function named by header=.
 	header func(context.Context) map[string]string
 }
 
-// Exchange sends one HTTP call shared by prpc, srpc, and restrpc.
-// It JSON-marshals a non-nil request, copies client headers, and returns the status and body. A nil request sends no body. A non-2xx status is not an error. It sets the trace header when the context has a trace id.
-func (client *RestfulClient) Exchange(ctx context.Context, method, name string, request any) (int, []byte, error) {
-	reqURL := client.Prefix + name
-	var body []byte
-	var bodyReader io.Reader
-	if request != nil {
-		var marError error
-		body, marError = json.Marshal(request)
-		if marError != nil {
-			client.rpcLogger.LogError(ctx, reqURL, marError.Error())
-			return 0, nil, marError
-		}
-		bodyReader = bytes.NewReader(body)
+// marshalRequest JSON-encodes a non-nil request into bytes.
+// A nil request returns nil bytes and a nil error.
+func (client *RestfulClient) marshalRequest(request any) ([]byte, error) {
+	if request == nil {
+		return nil, nil
 	}
-	req, err := http.NewRequest(method, reqURL, bodyReader)
+	return json.Marshal(request)
+}
+
+// Exchange sends one HTTP call shared by prpc, srpc, and restrpc.
+// It copies client headers and returns the status and body. A nil request sends no body. A non-2xx status is not an error. It sets the trace header when the context has a trace id. prepare runs after the request is built so the caller can set headers.
+func (client *RestfulClient) Exchange(ctx context.Context, method, name string, request io.Reader, prepare func(*http.Request)) (int, []byte, error) {
+	reqURL := client.Prefix + name
+	req, err := http.NewRequestWithContext(ctx, method, reqURL, request)
 	var resp *http.Response
 	if err == nil {
-		if body != nil {
-			req.Header.Set("Content-Type", "application/json")
+		if prepare != nil {
+			prepare(req)
 		}
 		if client.header != nil {
 			for key, value := range client.header(ctx) {
@@ -90,7 +139,6 @@ func (client *RestfulClient) Exchange(ctx context.Context, method, name string, 
 			}
 		}
 		resp, err = http.DefaultClient.Do(req)
-		client.rpcLogger.LogRequest(ctx, reqURL, string(body))
 	}
 	if err != nil {
 		client.rpcLogger.LogError(ctx, reqURL, err.Error())
@@ -102,6 +150,7 @@ func (client *RestfulClient) Exchange(ctx context.Context, method, name string, 
 	return resp.StatusCode, responseBody, nil
 }
 `)
+	content.WriteString(rpcLoggerVar(file))
 	file.AddBuilder(&content)
 	file.Save()
 }

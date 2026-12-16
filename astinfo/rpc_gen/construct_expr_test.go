@@ -19,7 +19,7 @@ func TestPrpcConstructExpr(t *testing.T) {
 	iface.Comment.Host = "GetHost()"
 	iface.Comment.Header = "InitHeader"
 	file := astbasic.CreateGenedFile("wire")
-	got := (&PrpcGen{}).ConstructExpr(iface, file)
+	got := NewPrpcGen().ConstructExpr(iface, file)
 	if !strings.Contains(got, "&JsinternalStruct{") {
 		t.Fatalf("missing struct literal: %s", got)
 	}
@@ -34,6 +34,28 @@ func TestPrpcConstructExpr(t *testing.T) {
 	}
 }
 
+func TestSrpcAndRestrpcConstructExprIncludeHeader(t *testing.T) {
+	pkg := &astinfo.Package{}
+	pkg.Name = "rpc"
+	pkg.ModPath = "example.com/rpc"
+	iface := &astinfo.Interface{
+		InterfaceName: "BookClient",
+		GoSource:      &astinfo.Gosourse{Pkg: pkg},
+	}
+	iface.Comment.Host = `"http://book"`
+	iface.Comment.Header = "InitHeader"
+	file := astbasic.CreateGenedFile("wire")
+
+	for _, gen := range []interface {
+		ConstructExpr(*astinfo.Interface, *astinfo.GenedFile) string
+	}{NewSrpcGen(), NewRestrpcGen()} {
+		got := gen.ConstructExpr(iface, file)
+		if !strings.Contains(got, "header: rpc.InitHeader") {
+			t.Fatalf("missing header: %s", got)
+		}
+	}
+}
+
 func TestSrpcConstructExprUsesHostCall(t *testing.T) {
 	pkg := &astinfo.Package{}
 	pkg.Name = "rpc"
@@ -44,7 +66,10 @@ func TestSrpcConstructExprUsesHostCall(t *testing.T) {
 	}
 	iface.Comment.Host = `"http://live"`
 	file := astbasic.CreateGenedFile("wire")
-	got := (&SrpcGen{}).ConstructExpr(iface, file)
+	got := NewSrpcGen().ConstructExpr(iface, file)
+	if !strings.Contains(got, "client: srpcClient{") {
+		t.Fatalf("missing client type: %s", got)
+	}
 	if !strings.Contains(got, "Prefix: \"http://live\"") {
 		t.Fatalf("quoted host should be copied: %s", got)
 	}

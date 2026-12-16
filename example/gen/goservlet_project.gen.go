@@ -6,13 +6,8 @@ import (
 	fmt "fmt"
 	cors "github.com/gin-contrib/cors"
 	gin "github.com/gin-gonic/gin"
-	biz "github.com/wan_jm/servlet_example/biz"
-	dal "github.com/wan_jm/servlet_example/dal"
-	mongo "go.mongodb.org/mongo-driver/mongo"
-	gorm "gorm.io/gorm"
 	http "net/http"
 	os "os"
-	reflect "reflect"
 	sync "sync"
 	time "time"
 )
@@ -34,11 +29,6 @@ type Config struct {
 	UrlDir     string // 静态文件的url目录, 默认为"/web"
 	StaticDir  string // 静态文件目录, 为空时不开启；
 }
-
-func getAddr[T any](a T) *T {
-	return &a
-}
-
 type server struct {
 	filters       gin.HandlersChain
 	routerInitors []func(*gin.Engine)
@@ -142,157 +132,6 @@ func createServer(config Config) *http.Server {
 	return srv
 }
 
-const TraceId = "TraceId"
-
-var (
-	__global_biz_bizHello     *biz.BizHello
-	__global_biz_bookClient   biz.BookClient
-	__global_biz_clock        *biz.Clock
-	__global_biz_demo         *biz.Demo
-	__global_biz_hello        *biz.Hello
-	__global_biz_helloRequest *biz.HelloRequest
-	__global_biz_internal     *biz.Internal
-	__global_biz_noteInner    *biz.NoteInner
-	__global_biz_store        *biz.Store
-	__global_biz_tokenClient  biz.TokenClient
-	__global_biz_userRestful  *biz.UserRestful
-	__global_biz_worker       *biz.Worker
-	__global_dal_noteDal      *dal.NoteDal
-	__global_dal_noteLogDal   *dal.NoteLogDal
-	__global_db               *gorm.DB
-	__global_mongoDB          *mongo.Database
-	__global_primary          *gorm.DB
-	__global_replica          *gorm.DB
-)
-
-func initVariable() {
-	__global_biz_helloRequest = biz.GetSql()
-	__global_db = biz.GetSql2(*__global_biz_helloRequest)
-	__global_primary = biz.NewPrimary(*__global_biz_helloRequest)
-	__global_replica = biz.NewReplica(*__global_biz_helloRequest)
-	__global_mongoDB = biz.NewMongo()
-	__global_biz_bizHello = &biz.BizHello{
-		Names:  make(map[string]string),
-		Chanel: make(chan string),
-	}
-	__global_biz_clock = &biz.Clock{}
-	__global_biz_hello = &biz.Hello{
-		BizHello: __global_biz_bizHello,
-	}
-	__global_biz_internal = &biz.Internal{}
-	__global_biz_noteInner = &biz.NoteInner{}
-	__global_biz_store = &biz.Store{
-		Db:      __global_db,
-		Primary: __global_primary,
-		Replica: __global_replica,
-	}
-	__global_biz_userRestful = &biz.UserRestful{}
-	__global_biz_worker = &biz.Worker{
-		Clock: __global_biz_clock,
-	}
-	__global_dal_noteDal = &dal.NoteDal{
-		Db: __global_db,
-	}
-	__global_dal_noteLogDal = &dal.NoteLogDal{
-		MongoDB: __global_mongoDB,
-		DbName:  "note_log",
-	}
-	__global_biz_bookClient = &BookClientStruct{
-		client: SrpcClient{
-			RestfulClient: RestfulClient{
-				Prefix:    biz.GetBookHost(),
-				rpcLogger: &rpclogger,
-			},
-		},
-	}
-	__global_biz_tokenClient = &TokenClientStruct{
-		client: PrpcClient{
-			RestfulClient: RestfulClient{
-				Prefix:    biz.GetTokenHost(),
-				rpcLogger: &rpclogger,
-				header:    biz.InitHeader,
-			},
-		},
-	}
-	__global_biz_demo = &biz.Demo{
-		Clock: __global_biz_clock,
-		Token: __global_biz_tokenClient,
-		Book:  __global_biz_bookClient,
-	}
-	biz.BookSvc = __global_biz_bookClient
-	biz.SharedClock = __global_biz_clock
-	biz.TokenSvc = __global_biz_tokenClient
-}
-
-var nameValue map[string]interface{}
-var typeValue map[reflect.Type]interface{}
-
-func GetValue(value any) {
-	// 检查是否为指针类型（否则无法设置值）
-	val := reflect.ValueOf(value)
-	if val.Kind() != reflect.Ptr || val.IsNil() {
-		return // 不是指针或指针为nil，无法设置值
-	}
-	// 获取指针指向的元素类型
-	t := val.Elem().Type()
-	// 查找对应的值
-	if v, ok := typeValue[t]; ok {
-		// 设置值
-		val.Elem().Set(reflect.ValueOf(v))
-	}
-}
-
-// GetValueByName
-func GetValueByName(name string) any {
-	return nameValue[name]
-}
-func prepareVariable() {
-	typeValue = make(map[reflect.Type]interface{})
-	nameValue = make(map[string]interface{})
-
-	nameValue[""] = __global_biz_demo
-
-	nameValue["db"] = __global_db
-
-	nameValue["mongoDB"] = __global_mongoDB
-
-	nameValue["primary"] = __global_primary
-
-	nameValue["replica"] = __global_replica
-
-	typeValue[reflect.TypeOf(__global_biz_bizHello)] = __global_biz_bizHello
-
-	typeValue[reflect.TypeOf(__global_biz_bookClient)] = __global_biz_bookClient
-
-	typeValue[reflect.TypeOf(__global_biz_clock)] = __global_biz_clock
-
-	typeValue[reflect.TypeOf(__global_biz_demo)] = __global_biz_demo
-
-	typeValue[reflect.TypeOf(__global_biz_hello)] = __global_biz_hello
-
-	typeValue[reflect.TypeOf(__global_biz_helloRequest)] = __global_biz_helloRequest
-
-	typeValue[reflect.TypeOf(__global_biz_internal)] = __global_biz_internal
-
-	typeValue[reflect.TypeOf(__global_biz_noteInner)] = __global_biz_noteInner
-
-	typeValue[reflect.TypeOf(__global_biz_store)] = __global_biz_store
-
-	typeValue[reflect.TypeOf(__global_biz_tokenClient)] = __global_biz_tokenClient
-
-	typeValue[reflect.TypeOf(__global_biz_userRestful)] = __global_biz_userRestful
-
-	typeValue[reflect.TypeOf(__global_biz_worker)] = __global_biz_worker
-
-	typeValue[reflect.TypeOf(__global_dal_noteDal)] = __global_dal_noteDal
-
-	typeValue[reflect.TypeOf(__global_dal_noteLogDal)] = __global_dal_noteLogDal
-
-	typeValue[reflect.TypeOf(__global_db)] = __global_db
-
-	typeValue[reflect.TypeOf(__global_mongoDB)] = __global_mongoDB
-
-}
 func initServer() {
 	servers = make(map[string]*server)
 
@@ -346,20 +185,10 @@ type ExtraInfo interface {
 	GetExtraInfo() any
 }
 
-// gened by mp.genPrepare
-func Prepare() {
-	//from mp.InitFuncs4All
-	initVariable()
-	initRestrpcClient()
-	initSrpcClient()
-
-	prepareVariable()
-}
-
+// prepare initializes variables and HTTP server registrations.
+// It runs project-wide setup before server-only initializers.
 func prepare() {
 	Prepare()
 	//from mp.InitFuncs4Server
 	initServer()
 }
-
-// gened by mp.genPrepare

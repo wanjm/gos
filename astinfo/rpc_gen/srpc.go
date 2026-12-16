@@ -3,6 +3,7 @@ package rpcgen
 import (
 	"fmt"
 	"log"
+	"os"
 	"sort"
 	"strings"
 	"text/template"
@@ -12,16 +13,20 @@ import (
 )
 
 type SrpcGen struct {
+	baseGen
 }
 
-func (srpc *SrpcGen) GetName() string {
-	return "srpc"
+// NewSrpcGen creates the srpc client generator.
+// It sets Name to srpc, which GetName returns and ConstructExpr turns into srpcClient.
+func NewSrpcGen() *SrpcGen {
+	//此处的Name需要跟后面的srpcClient一致,注意
+	return &SrpcGen{baseGen: baseGen{Name: "srpc"}}
 }
 
 func (srpc *SrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile) error {
 	var sb strings.Builder
 	className := class.InterfaceName + "Struct"
-	sb.WriteString("type " + className + " struct {\nclient SrpcClient\n}\n")
+	sb.WriteString("type " + className + " struct {\nclient srpcClient\n}\n")
 	file.AddBuilder(&sb)
 	for _, method := range class.Methods {
 		srpc.genRpcClientCode(file, className, method)
@@ -30,26 +35,12 @@ func (srpc *SrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile)
 	return nil
 }
 
-// ConstructExpr builds the srpc client value for one interface.
-// It returns &NameStruct{...} for assignment to the interface variable.
-func (srpc *SrpcGen) ConstructExpr(iface *astinfo.Interface, file *astinfo.GenedFile) string {
-	host := clientHostExpr(iface, file)
-	return fmt.Sprintf(`&%sStruct{
-		client: SrpcClient{
-			RestfulClient: RestfulClient{
-				Prefix: %s,
-				rpcLogger: &rpclogger,
-			},
-		},
-	}`, iface.InterfaceName, host)
-}
-
 // genWithPrefix 为 SRPC 客户端生成 WithPrefix。
-// 它写入一个复制 logger、改写 Prefix 的方法。
+// 它写入一个复制 logger 与 header、改写 Prefix 的方法。
 func (srpc *SrpcGen) genWithPrefix(file *astinfo.GenedFile, class *astinfo.Interface, structName string) {
 	const withPrefixTemplate = `
 // WithPrefix 返回指向 prefix 的同接口客户端。
-// 它复制 logger 并改写 Prefix，不修改原客户端。
+// 它复制 logger 和 header，并改写 Prefix，不修改原客户端。
 func (receiver *{{.StructName}}) WithPrefix(prefix string) {{.IfaceType}} {
 	cloned := *receiver
 	cloned.client.Prefix = prefix
@@ -150,6 +141,7 @@ func (srpc *SrpcGen) GenerateCommon(file *astinfo.GenedFile) {
 	file.GetImport(astbasic.SimplePackage("bytes", "bytes"))
 	file.GetImport(astbasic.SimplePackage("encoding/json", "json"))
 	file.GetImport(astbasic.SimplePackage("context", "context"))
+	file.GetImport(astbasic.SimplePackage("net/http", "http"))
 	var content strings.Builder
 	content.WriteString(`
 // SrpcError is the JSON body of an srpc call.
@@ -172,14 +164,23 @@ func (e SrpcError) GetErrorCode() int {
 	return e.Code
 }
 
-type SrpcClient struct {
+type srpcClient struct {
 	RestfulClient
 }
 
 // SendRequest calls a servlet-style method through RestfulClient.
-// It posts the request object and decodes {code,msg,obj} from the body for any HTTP status.
-func (client *SrpcClient) SendRequest(ctx context.Context, name string, parameter any, result any) error {
-	_, responseBody, err := client.Exchange(ctx, "POST", name, parameter)
+// It posts the request object, logs the JSON body, sets Content-Type, and decodes {code,msg,obj} from the body for any HTTP status.
+func (client *srpcClient) SendRequest(ctx context.Context, name string, parameter any, result any) error {
+	reqURL := client.Prefix + name
+	raw, err := client.marshalRequest(parameter)
+	if err != nil {
+		client.rpcLogger.LogError(ctx, reqURL, err.Error())
+		return err
+	}
+	client.rpcLogger.LogRequest(ctx, reqURL, string(raw))
+	_, responseBody, err := client.Exchange(ctx, "POST", name, bytes.NewReader(raw), func(req *http.Request) {
+		req.Header.Set("Content-Type", "application/json")
+	})
 	if err != nil {
 		return err
 	}
@@ -204,10 +205,10 @@ func initSrpcClient() {
 	{{range .RpcFields}}
 	{{.ImportName}}.{{.FieldName}}WithPrefix = func(prefix string) {{.ImportName}}.{{.TypeName}} {
 		return &{{.TypeName}}Struct{
-			client: SrpcClient{
+			client: srpcClient{
 				RestfulClient: RestfulClient{
 					Prefix: prefix,
-					rpcLogger: &rpclogger,
+					rpcLogger: &rpclogger,{{.Header}}
 				},
 			},
 		}
@@ -219,6 +220,7 @@ func initSrpcClient() {
 		ImportName string
 		FieldName  string
 		TypeName   string
+		Header     string
 	}
 
 	var fields []RpcFieldData
@@ -227,10 +229,20 @@ func initSrpcClient() {
 			continue
 		}
 		impt := file.GetImport(&iface.GoSource.Pkg.PkgBasic)
+		headerFunc, err := headerFuncExpr(iface.Comment.Header, impt.Name)
+		if err != nil {
+			fmt.Printf("%s on %s\n", err.Error(), iface.InterfaceName)
+			os.Exit(1)
+		}
+		header := ""
+		if headerFunc != "" {
+			header = "\n\t\t\t\t\theader: " + headerFunc + ","
+		}
 		fields = append(fields, RpcFieldData{
 			ImportName: impt.Name,
 			FieldName:  field.Name,
 			TypeName:   iface.InterfaceName,
+			Header:     header,
 		})
 	}
 	if len(fields) == 0 {

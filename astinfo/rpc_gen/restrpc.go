@@ -2,7 +2,6 @@ package rpcgen
 
 import (
 	"fmt"
-	"log"
 	"strings"
 	"text/template"
 
@@ -11,10 +10,13 @@ import (
 )
 
 type RestrpcGen struct {
+	baseGen
 }
 
-func (r *RestrpcGen) GetName() string {
-	return "restrpc"
+// NewRestrpcGen creates the restrpc client generator.
+// It sets Name to restrpc, which GetName returns and ConstructExpr turns into restrpcClient.
+func NewRestrpcGen() *RestrpcGen {
+	return &RestrpcGen{baseGen: baseGen{Name: "restrpc"}}
 }
 
 func (r *RestrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile) error {
@@ -23,18 +25,24 @@ func (r *RestrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile)
 	}
 	var sb strings.Builder
 	className := class.InterfaceName + "Struct"
-	sb.WriteString("type " + className + " struct {\nclient RestrpcClient\n}\n")
+	sb.WriteString("type " + className + " struct {\nclient restrpcClient\n}\n")
 	file.AddBuilder(&sb)
 	for _, method := range class.Methods {
-		r.genRpcClientCode(file, className, method)
+		if err := r.genRpcClientCode(file, className, method); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
-func (r *RestrpcGen) genRpcClientCode(file *astinfo.GenedFile, structName string, method *astinfo.InterfaceField) {
+func (r *RestrpcGen) genRpcClientCode(file *astinfo.GenedFile, structName string, method *astinfo.InterfaceField) error {
 	const clientTemplate = `
 func (receiver *{{.StructName}}) {{.MethodName}}(ctx context.Context, {{.Params}}) ({{.Results}}) {
-	err = receiver.client.SendRequest(ctx, "{{.HttpMethod}}", {{.Url}}, {{.RequestArg}}, {{.ResultArg}})
+	{{if .HasURLFunc}}path, err := receiver.{{.URLFunc}}({{.RequestArg}})
+	if err != nil {
+		return
+	}
+	err = receiver.client.SendRequest(ctx, "{{.HttpMethod}}", path, {{.BodyArg}}, {{.ResultArg}}){{else}}err = receiver.client.SendRequest(ctx, "{{.HttpMethod}}", {{.Url}}, {{.RequestArg}}, {{.ResultArg}}){{end}}
 	return
 }
 `
@@ -53,6 +61,9 @@ func (receiver *{{.StructName}}) {{.MethodName}}(ctx context.Context, {{.Params}
 		ResultArg  string
 		Url        string
 		HttpMethod string
+		HasURLFunc bool
+		URLFunc    string
+		BodyArg    string
 	}{
 		StructName: structName,
 		MethodName: method.Name,
@@ -89,6 +100,31 @@ func (receiver *{{.StructName}}) {{.MethodName}}(ctx context.Context, {{.Params}
 	results = append(results, "err error")
 	data.Results = strings.Join(results, ",")
 
+	query := httpMethod == "GET" || httpMethod == "HEAD"
+	var request *astinfo.Field
+	if len(args) == 1 {
+		request = method.Params[1]
+	}
+	if len(args) > 1 && (query || strings.Contains(method.Comment.Url, "{")) {
+		return fmt.Errorf("%s must take one request struct to bind its url", method.Name)
+	}
+	argType := ""
+	if request != nil {
+		argType = request.Type.RefName(file)
+	}
+	call, err := buildRestrpcURLCall(structName, method.Name, data.RequestArg, argType, method.Comment.Url, request, query)
+	if err != nil {
+		return err
+	}
+	if call != nil {
+		data.HasURLFunc = true
+		data.URLFunc = call.FuncName
+		data.BodyArg = call.BodyArg
+		if call.Strconv {
+			file.GetImport(astbasic.SimplePackage("strconv", "strconv"))
+		}
+	}
+
 	tpl, err := template.New("restrpcClient").Parse(clientTemplate)
 	if err != nil {
 		panic("Failed to parse restrpc client template: " + err.Error())
@@ -100,7 +136,13 @@ func (receiver *{{.StructName}}) {{.MethodName}}(ctx context.Context, {{.Params}
 	}
 
 	file.GetImport(astbasic.SimplePackage("context", "context"))
+	if call != nil {
+		var helper strings.Builder
+		helper.WriteString(call.Code)
+		file.AddBuilder(&helper)
+	}
 	file.AddBuilder(&sb)
+	return nil
 }
 
 var restrpcGenerated bool
@@ -111,11 +153,14 @@ func (r *RestrpcGen) GenerateCommon(file *astinfo.GenedFile) {
 	}
 	GenRpcCommon()
 	restrpcGenerated = true
+	file.GetImport(astbasic.SimplePackage("bytes", "bytes"))
+	file.GetImport(astbasic.SimplePackage("context", "context"))
 	file.GetImport(astbasic.SimplePackage("encoding/json", "json"))
 	file.GetImport(astbasic.SimplePackage("fmt", "fmt"))
+	file.GetImport(astbasic.SimplePackage("io", "io"))
 	file.GetImport(astbasic.SimplePackage("net/http", "http"))
 	file.GetImport(astbasic.SimplePackage("net/url", "url"))
-	file.GetImport(astbasic.SimplePackage("context", "context"))
+	file.GetImport(astbasic.SimplePackage("sort", "sort"))
 	file.GetImport(astbasic.SimplePackage("strings", "strings"))
 	var content strings.Builder
 	content.WriteString(`
@@ -148,38 +193,35 @@ func (e *RestError) GetErrorCode() int {
 	return e.StatusCode
 }
 
-type RestrpcClient struct {
+type restrpcClient struct {
 	RestfulClient
 }
-
+` + genURLFunc + `
 // SendRequest calls a RESTful method through RestfulClient.
-// It turns a non-2xx status into *RestError and decodes a 2xx body into result.
-func (client *RestrpcClient) SendRequest(ctx context.Context, method, name string, parameter any, result any) error {
-	path := name
-	var request any
-	if method == http.MethodGet || method == http.MethodHead {
-		if parameter != nil {
-			query, qerr := restrpcEncodeQuery(parameter)
-			if qerr != nil {
-				client.rpcLogger.LogError(ctx, client.Prefix+name, qerr.Error())
-				return qerr
-			}
-			if query != "" {
-				if strings.Contains(client.Prefix+name, "?") {
-					path = name + "&" + query
-				} else {
-					path = name + "?" + query
-				}
-			}
+// It logs the call, sets Content-Type on a JSON body, turns a non-2xx status into *RestError, and decodes a 2xx body into result. GET and HEAD send no body; the caller passes a path from genUrl.
+func (client *restrpcClient) SendRequest(ctx context.Context, method, name string, parameter any, result any) error {
+	var request io.Reader
+	var raw []byte
+	if method != http.MethodGet && method != http.MethodHead {
+		var merr error
+		raw, merr = client.marshalRequest(parameter)
+		if merr != nil {
+			return merr
 		}
-	} else {
-		request = parameter
+		if raw != nil {
+			request = bytes.NewReader(raw)
+		}
 	}
-	status, responseBody, err := client.Exchange(ctx, method, path, request)
+	reqURL := client.Prefix + name
+	client.rpcLogger.LogRequest(ctx, reqURL, string(raw))
+	status, responseBody, err := client.Exchange(ctx, method, name, request, func(req *http.Request) {
+		if raw != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
+	})
 	if err != nil {
 		return err
 	}
-	reqURL := client.Prefix + path
 	if status < 200 || status >= 300 {
 		restErr := &RestError{
 			StatusCode: status,
@@ -197,112 +239,12 @@ func (client *RestrpcClient) SendRequest(ctx context.Context, method, name strin
 	}
 	return nil
 }
-
-func restrpcEncodeQuery(parameter any) (string, error) {
-	content, err := json.Marshal(parameter)
-	if err != nil {
-		return "", err
-	}
-	var m map[string]any
-	if err := json.Unmarshal(content, &m); err != nil {
-		return "", err
-	}
-	values := url.Values{}
-	for k, v := range m {
-		if v == nil {
-			continue
-		}
-		values.Set(k, fmt.Sprint(v))
-	}
-	return values.Encode(), nil
-}
 `)
 	file.AddBuilder(&content)
 }
 
-// ConstructExpr builds the restrpc client value for one interface.
-// It returns &NameStruct{...} for assignment to the interface variable.
-func (r *RestrpcGen) ConstructExpr(iface *astinfo.Interface, file *astinfo.GenedFile) string {
-	host := clientHostExpr(iface, file)
-	return fmt.Sprintf(`&%sStruct{
-		client: RestrpcClient{
-			RestfulClient: RestfulClient{
-				Prefix: %s,
-				rpcLogger: &rpclogger,
-			},
-		},
-	}`, iface.InterfaceName, host)
-}
-
-func (r *RestrpcGen) InitClientVariable(rpcClientVar map[*astinfo.Interface]*astinfo.VarField, file *astinfo.GenedFile) string {
-	rpcClientTpl := `
-func initRestrpcClient() {
-	{{if .HasLogger}}
-	var rpclogger {{.LoggerImport}}.{{.LoggerKey}}
-	{{else}}
-	var rpclogger defaultRpcLogger
-	{{end}}
-
-	{{range .RpcFields}}
-	{{.ImportName}}.{{.FieldName}} = &{{.TypeName}}Struct{
-		client: RestrpcClient{
-			RestfulClient: RestfulClient{
-				Prefix: {{.Host}},
-				rpcLogger: &rpclogger,
-			},
-		},
-	}
-	{{end}}
-}
-	`
-	generationCfg := astinfo.GlobalProject.Cfg.Generation
-	type RpcFieldData struct {
-		ImportName string
-		FieldName  string
-		TypeName   string
-		Host       string
-	}
-
-	data := struct {
-		HasLogger    bool
-		LoggerImport string
-		LoggerKey    string
-		RpcFields    []RpcFieldData
-	}{
-		HasLogger: generationCfg.RpcLoggerKey != "",
-	}
-
-	if data.HasLogger {
-		data.LoggerImport = file.GetImport(astbasic.SimplePackage(generationCfg.RpcLoggerMod, "xx")).Name
-		data.LoggerKey = generationCfg.RpcLoggerKey
-	}
-
-	for iface, field := range rpcClientVar {
-		impt := file.GetImport(&iface.GoSource.Pkg.PkgBasic)
-		host := iface.Comment.Host
-
-		if !strings.HasPrefix(host, `"`) {
-			host = impt.Name + "." + host
-		}
-
-		data.RpcFields = append(data.RpcFields, RpcFieldData{
-			ImportName: impt.Name,
-			FieldName:  field.Name,
-			TypeName:   iface.InterfaceName,
-			Host:       host,
-		})
-	}
-
-	tpl, err := template.New("restrpcClientInit").Parse(rpcClientTpl)
-	if err != nil {
-		log.Fatalf("Failed to parse restrpc client template: %v", err)
-	}
-
-	var content strings.Builder
-	if err := tpl.Execute(&content, data); err != nil {
-		log.Fatalf("Failed to execute restrpc client template: %v", err)
-	}
-
-	file.AddBuilder(&content)
-	return "initRestrpcClient"
+// InitClientVariable no longer assigns a package global for restrpc.
+// The client value is produced by ConstructExpr inside initVariable.
+func (r *RestrpcGen) InitClientVariable(map[*astinfo.Interface]*astinfo.VarField, *astinfo.GenedFile) string {
+	return ""
 }

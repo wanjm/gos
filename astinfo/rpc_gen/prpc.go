@@ -1,8 +1,6 @@
 package rpcgen
 
 import (
-	"fmt"
-	"os"
 	"strings"
 	"text/template"
 
@@ -12,59 +10,25 @@ import (
 )
 
 type PrpcGen struct {
+	baseGen
 }
 
-func (prpc *PrpcGen) GetName() string {
-	return "prpc"
+// NewPrpcGen creates the prpc client generator.
+// It sets Name to prpc, which GetName returns and ConstructExpr turns into prpcClient.
+func NewPrpcGen() *PrpcGen {
+	return &PrpcGen{baseGen: baseGen{Name: "prpc"}}
 }
 
 func (prpc *PrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile) error {
 	var sb strings.Builder
 	className := class.InterfaceName + "Struct"
-	sb.WriteString("type " + className + " struct {\nclient PrpcClient\n}\n")
+	sb.WriteString("type " + className + " struct {\nclient prpcClient\n}\n")
 	file.AddBuilder(&sb)
 	// 生成rpc strutct 代码；
 	for _, servlet := range class.Methods {
 		prpc.genRpcClientCode(file, className, servlet)
 	}
 	return nil
-}
-
-// ConstructExpr builds the prpc client value for one interface.
-// It returns &NameStruct{...} for assignment to the interface variable.
-func (prpc *PrpcGen) ConstructExpr(iface *astinfo.Interface, file *astinfo.GenedFile) string {
-	host := clientHostExpr(iface, file)
-	impt := file.GetImport(&iface.GoSource.Pkg.PkgBasic)
-	headerFunc, err := prpcHeaderExpr(iface.Comment.Header, impt.Name)
-	if err != nil {
-		fmt.Printf("%s on %s\n", err.Error(), iface.InterfaceName)
-		os.Exit(1)
-	}
-	header := ""
-	if headerFunc != "" {
-		header = "\n\t\t\theader: " + headerFunc + ","
-	}
-	return fmt.Sprintf(`&%sStruct{
-		client: PrpcClient{
-			RestfulClient: RestfulClient{
-				Prefix: %s,
-				rpcLogger: &rpclogger,%s
-			},
-		},
-	}`, iface.InterfaceName, host, header)
-}
-
-// prpcHeaderExpr turns a prpc header= name into a function value in the interface package.
-// It returns an empty string when header is unset, and an error when the value is a call.
-func prpcHeaderExpr(header, importName string) (string, error) {
-	header = strings.TrimSpace(header)
-	if header == "" {
-		return "", nil
-	}
-	if strings.ContainsAny(header, "()") {
-		return "", fmt.Errorf("prpc header %s must be a function name, not a call", header)
-	}
-	return importName + "." + header, nil
 }
 
 // 修改genRpcClientCode函数为使用template的形式
@@ -163,16 +127,26 @@ func (prpc *PrpcGen) GenerateCommon(file *astinfo.GenedFile) {
 	file.GetImport(astbasic.SimplePackage("bytes", "bytes"))
 	file.GetImport(astbasic.SimplePackage("encoding/json", "json"))
 	file.GetImport(astbasic.SimplePackage("context", "context"))
+	file.GetImport(astbasic.SimplePackage("net/http", "http"))
 	var content strings.Builder
 	content.WriteString(`
-type PrpcClient struct {
+type prpcClient struct {
 	RestfulClient
 }
 
 // SendRequest calls a prpc method through RestfulClient.
-// It posts the argument array and decodes {c,o} from the body for any HTTP status.
-func (client *PrpcClient) SendRequest(ctx context.Context, name string, array []any) RpcResult {
-	_, responseBody, err := client.Exchange(ctx, "POST", name, array)
+// It posts the argument array, logs the JSON body, sets Content-Type, and decodes {c,o} from the body for any HTTP status.
+func (client *prpcClient) SendRequest(ctx context.Context, name string, array []any) RpcResult {
+	reqURL := client.Prefix + name
+	raw, err := client.marshalRequest(array)
+	if err != nil {
+		client.rpcLogger.LogError(ctx, reqURL, err.Error())
+		return RpcResult{C: 1, O: [2]any{&Error{Message: "send request failed"}, &json.RawMessage{}}}
+	}
+	client.rpcLogger.LogRequest(ctx, reqURL, string(raw))
+	_, responseBody, err := client.Exchange(ctx, "POST", name, bytes.NewReader(raw), func(req *http.Request) {
+		req.Header.Set("Content-Type", "application/json")
+	})
 	if err != nil {
 		return RpcResult{C: 1, O: [2]any{&Error{Message: "send request failed"}, &json.RawMessage{}}}
 	}

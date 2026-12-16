@@ -9,8 +9,6 @@ import (
 	http "net/http"
 )
 
-var TraceIdNameInContext = "badTraceIdName plase config in Generation TraceKeyMod"
-
 var validate = validator.New()
 
 func dealErrorResult(err error, c *gin.Context, code int, errorCode int, errMessage string) {

@@ -2,7 +2,6 @@
 package gen
 
 import (
-	bytes "bytes"
 	context "context"
 	json "encoding/json"
 	fmt "fmt"
@@ -28,36 +27,32 @@ func (logger *defaultRpcLogger) LogError(_ context.Context, url, err string) {
 	fmt.Printf("Error in '%s' err=%s\n", url, err)
 }
 
-var rpclogger defaultRpcLogger
-
 // RestfulClient is the shared HTTP caller for prpc, srpc, and restrpc.
 type RestfulClient struct {
 	Prefix    string
 	rpcLogger rpcLogger
-	// header adds request headers for this client. prpc sets the developer function named by header=.
+	// header adds request headers for this client. prpc, srpc, and restrpc set the developer function named by header=.
 	header func(context.Context) map[string]string
 }
 
-// Exchange sends one HTTP call shared by prpc, srpc, and restrpc.
-// It JSON-marshals a non-nil request, copies client headers, and returns the status and body. A nil request sends no body. A non-2xx status is not an error. It sets the trace header when the context has a trace id.
-func (client *RestfulClient) Exchange(ctx context.Context, method, name string, request any) (int, []byte, error) {
-	reqURL := client.Prefix + name
-	var body []byte
-	var bodyReader io.Reader
-	if request != nil {
-		var marError error
-		body, marError = json.Marshal(request)
-		if marError != nil {
-			client.rpcLogger.LogError(ctx, reqURL, marError.Error())
-			return 0, nil, marError
-		}
-		bodyReader = bytes.NewReader(body)
+// marshalRequest JSON-encodes a non-nil request into bytes.
+// A nil request returns nil bytes and a nil error.
+func (client *RestfulClient) marshalRequest(request any) ([]byte, error) {
+	if request == nil {
+		return nil, nil
 	}
-	req, err := http.NewRequest(method, reqURL, bodyReader)
+	return json.Marshal(request)
+}
+
+// Exchange sends one HTTP call shared by prpc, srpc, and restrpc.
+// It copies client headers and returns the status and body. A nil request sends no body. A non-2xx status is not an error. It sets the trace header when the context has a trace id. prepare runs after the request is built so the caller can set headers.
+func (client *RestfulClient) Exchange(ctx context.Context, method, name string, request io.Reader, prepare func(*http.Request)) (int, []byte, error) {
+	reqURL := client.Prefix + name
+	req, err := http.NewRequestWithContext(ctx, method, reqURL, request)
 	var resp *http.Response
 	if err == nil {
-		if body != nil {
-			req.Header.Set("Content-Type", "application/json")
+		if prepare != nil {
+			prepare(req)
 		}
 		if client.header != nil {
 			for key, value := range client.header(ctx) {
@@ -70,7 +65,6 @@ func (client *RestfulClient) Exchange(ctx context.Context, method, name string, 
 			}
 		}
 		resp, err = http.DefaultClient.Do(req)
-		client.rpcLogger.LogRequest(ctx, reqURL, string(body))
 	}
 	if err != nil {
 		client.rpcLogger.LogError(ctx, reqURL, err.Error())
@@ -81,3 +75,5 @@ func (client *RestfulClient) Exchange(ctx context.Context, method, name string, 
 	resp.Body.Close()
 	return resp.StatusCode, responseBody, nil
 }
+
+var rpclogger defaultRpcLogger

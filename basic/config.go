@@ -44,6 +44,7 @@ type Generation struct {
 	// For each table, the first Field that exists on the entity is used.
 	// If Direction is empty on index >= 1, index 0's Direction is reused.
 	DefaultOrders []OrderFieldCfg
+	GoPath        string // Go client output directory; package and host are derived from its base name
 }
 type Config struct {
 	InitMain   string // 改为字符串类型，存储模块名称

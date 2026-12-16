@@ -212,6 +212,7 @@ ParseProjects = ["github.com/wanjm/common"]
 #PermissionCheckFunc="CheckPermission"
 #PermissionCheckMod="gitlab.plaso.cn/nt/nt-common/filter"
 #PermissionDeniedCode=11
+#GoPath="../target-service/api/source"
 ## DBConfig配置（切片类型，使用[[ ]]表示数组元素）
 ##[[DBConfig]]
 #DSN="user:passwd@tcp(dbhost:3306)/dbname?charset=utf8mb4&parseTime=True&loc=Local" in private file"
@@ -249,29 +250,42 @@ KeyFile=""
 func (mp *MainProject) genProjectCode() {
 	genPkg := mp.CurrentProject.NewPkgBasic("gen", "gen")
 	mp.genPkg = genPkg
-	file := genPkg.NewFile("goservlet_project")
-	file.GetImport(astbasic.SimplePackage("github.com/gin-gonic/gin", "gin"))
-	mp.genBasicCode(file)
-	mp.genPrepare(file)
-	file.Save()
+
+	variableFile := genPkg.NewFile("variable")
+	mp.genVariableBasic(variableFile)
+	serverManager := mp.genVariableCode(variableFile)
+	variableFile.Save()
+
+	if serverManager.HasServers() {
+		servletFile := genPkg.NewFile("goservlet_project")
+		servletFile.GetImport(astbasic.SimplePackage("github.com/gin-gonic/gin", "gin"))
+		mp.genBasicCode(servletFile)
+		serverManager.Generate(servletFile)
+		mp.genServerPrepare(servletFile)
+		servletFile.Save()
+	}
 }
+
+// SortDataForGen records every parsed package and its struct names for later generation passes.
+// It fills SortedStructNames for each package so struct scans do not skip a package that was only imported.
 func (mp *MainProject) SortDataForGen() {
-	var pkgNames []string
+	pkgNames := make([]string, 0, len(mp.Packages))
 	for _, pkg := range mp.Packages {
-		if len(pkg.Initiator) > 0 || len(pkg.Structs) > 0 {
-			pkgNames = append(pkgNames, pkg.ModPath)
-			var strcutNames []string
-			for _, class := range pkg.Structs {
-				strcutNames = append(strcutNames, class.StructName)
-			}
-			sort.Strings(strcutNames)
-			pkg.SortedStructNames = strcutNames
+		pkgNames = append(pkgNames, pkg.ModPath)
+		structNames := make([]string, 0, len(pkg.Structs))
+		for _, class := range pkg.Structs {
+			structNames = append(structNames, class.StructName)
 		}
+		sort.Strings(structNames)
+		pkg.SortedStructNames = structNames
 	}
 	sort.Strings(pkgNames)
 	mp.SortedPacakgeNames = pkgNames
 }
-func (mp *MainProject) genPrepare(file *GenedFile) {
+
+// genVariableCode generates dependency variables and prepares server metadata.
+// It writes variable initialization and RPC wiring before returning the server manager.
+func (mp *MainProject) genVariableCode(file *GenedFile) *ServerManager {
 	mp.SortDataForGen()
 	dbManager := DbManager{}
 	dbManager.Gen()
@@ -281,44 +295,79 @@ func (mp *MainProject) genPrepare(file *GenedFile) {
 
 	sm := CreateServerManager()
 	sm.Prepare()
-	sm.Generate(file)
 
 	cm := NewRpcClientManager()
 	cm.Prepare()
 	cm.Generate(file)
 
-	// 定义模板字符串
 	const prepareTemplate = `
-// gened by mp.genPrepare
+// Prepare initializes generated dependency variables.
+// It runs every project-wide initializer and builds variable lookup maps.
 func Prepare() {
 	//from mp.InitFuncs4All
 {{range .InitFuncs4All}}	{{.}}()
 {{end}}
 	prepareVariable()
 }
+`
+	tpl, err := template.New("variablePrepare").Parse(prepareTemplate)
+	if err != nil {
+		panic("Failed to parse variable Prepare template: " + err.Error())
+	}
+	var content strings.Builder
+	if err := tpl.Execute(&content, mp); err != nil {
+		panic("Failed to execute variable Prepare template: " + err.Error())
+	}
+	file.AddBuilder(&content)
+	return sm
+}
 
+// genServerPrepare generates the server-only preparation wrapper.
+// It calls Prepare and then initializes generated HTTP servers.
+func (mp *MainProject) genServerPrepare(file *GenedFile) {
+	const prepareTemplate = `
+// prepare initializes variables and HTTP server registrations.
+// It runs project-wide setup before server-only initializers.
 func prepare() {
 	Prepare()
 	//from mp.InitFuncs4Server
 {{range .InitFuncs4Server}}	{{.}}()
 {{end}}}
-// gened by mp.genPrepare
 `
-
-	// 创建并解析模板
-	tpl, err := template.New("prepare").Parse(prepareTemplate)
+	tpl, err := template.New("serverPrepare").Parse(prepareTemplate)
 	if err != nil {
-		panic("Failed to parse prepare template: " + err.Error())
+		panic("Failed to parse server prepare template: " + err.Error())
 	}
-
-	// 渲染模板到strings.Builder
 	var content strings.Builder
 	if err := tpl.Execute(&content, mp); err != nil {
-		panic("Failed to execute prepare template: " + err.Error())
+		panic("Failed to execute server prepare template: " + err.Error())
 	}
-
 	file.AddBuilder(&content)
 }
+
+// genVariableBasic generates helpers shared by dependency constructors.
+// It writes getAddr into variable.gen.go so client-only projects remain self-contained.
+func (mp *MainProject) genVariableBasic(file *GenedFile) {
+	traceKey := `"badTraceIdName plase config in Generation TraceKeyMod"`
+	if mp.Cfg.Generation.TraceKey != "" {
+		impt := file.GetImport(astbasic.SimplePackage(mp.Cfg.Generation.TraceKeyMod, "common"))
+		traceKey = fmt.Sprintf("%s.%s{}", impt.Name, mp.Cfg.Generation.TraceKey)
+	}
+	var content strings.Builder
+	fmt.Fprintf(&content, `
+var TraceIdNameInContext = %s
+
+const TraceId = "TraceId"
+
+// getAddr returns a pointer to a generated dependency value.
+// It supports constructors that require additional pointer depth.
+func getAddr[T any](a T) *T {
+	return &a
+}
+`, traceKey)
+	file.AddBuilder(&content)
+}
+
 func (mp *MainProject) genBasicCode(file *GenedFile) {
 	file.GetImport(astbasic.SimplePackage("github.com/gin-contrib/cors", "cors"))
 	file.GetImport(astbasic.SimplePackage("sync", "sync"))
@@ -346,9 +395,6 @@ type Config struct {
 	ServerName string
 	UrlDir     string // 静态文件的url目录, 默认为"/web"
 	StaticDir  string // 静态文件目录, 为空时不开启；
-}
-func getAddr[T any](a T)*T{
-	return &a
 }
 type server struct {
 	filters      gin.HandlersChain
@@ -450,7 +496,6 @@ func createServer(config Config) *http.Server {
 	}
 	return srv
 }
-		const TraceId = "TraceId"
 	`)
 
 	file.AddBuilder(&content)
@@ -605,6 +650,12 @@ func (sm *ServerManager) Prepare() {
 		sm.register(callGen)
 	}
 	sm.splitServers(GlobalProject)
+}
+
+// HasServers reports whether parsed server APIs require HTTP server code.
+// It returns false for client-only projects containing RPC interfaces but no server groups.
+func (sm *ServerManager) HasServers() bool {
+	return len(sm.servers) > 0
 }
 
 // isMainProject returns true if the package belongs to the main (current) project.
