@@ -1,6 +1,7 @@
 package rpcgen
 
 import (
+	"fmt"
 	"strings"
 	"text/template"
 
@@ -27,19 +28,21 @@ func (r *RestrpcGen) Generate(class *astinfo.Interface, file *astinfo.GenedFile)
 	sb.WriteString("type " + className + " struct {\nclient restrpcClient\n}\n")
 	file.AddBuilder(&sb)
 	for _, method := range class.Methods {
-		r.genRpcClientCode(file, className, method)
+		if err := r.genRpcClientCode(file, className, method); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
-func (r *RestrpcGen) genRpcClientCode(file *astinfo.GenedFile, structName string, method *astinfo.InterfaceField) {
+func (r *RestrpcGen) genRpcClientCode(file *astinfo.GenedFile, structName string, method *astinfo.InterfaceField) error {
 	const clientTemplate = `
 func (receiver *{{.StructName}}) {{.MethodName}}(ctx context.Context, {{.Params}}) ({{.Results}}) {
-	{{if .UsesQuery}}path, err := receiver.client.calcUrl(ctx, {{.Url}}, {{.RequestArg}})
+	{{if .HasURLFunc}}path, err := receiver.{{.URLFunc}}({{.RequestArg}})
 	if err != nil {
 		return
 	}
-	err = receiver.client.SendRequest(ctx, "{{.HttpMethod}}", path, nil, {{.ResultArg}}){{else}}err = receiver.client.SendRequest(ctx, "{{.HttpMethod}}", {{.Url}}, {{.RequestArg}}, {{.ResultArg}}){{end}}
+	err = receiver.client.SendRequest(ctx, "{{.HttpMethod}}", path, {{.BodyArg}}, {{.ResultArg}}){{else}}err = receiver.client.SendRequest(ctx, "{{.HttpMethod}}", {{.Url}}, {{.RequestArg}}, {{.ResultArg}}){{end}}
 	return
 }
 `
@@ -58,13 +61,14 @@ func (receiver *{{.StructName}}) {{.MethodName}}(ctx context.Context, {{.Params}
 		ResultArg  string
 		Url        string
 		HttpMethod string
-		UsesQuery  bool
+		HasURLFunc bool
+		URLFunc    string
+		BodyArg    string
 	}{
 		StructName: structName,
 		MethodName: method.Name,
 		Url:        method.Comment.Url,
 		HttpMethod: httpMethod,
-		UsesQuery:  httpMethod == "GET" || httpMethod == "HEAD",
 	}
 
 	var args []string
@@ -96,6 +100,31 @@ func (receiver *{{.StructName}}) {{.MethodName}}(ctx context.Context, {{.Params}
 	results = append(results, "err error")
 	data.Results = strings.Join(results, ",")
 
+	query := httpMethod == "GET" || httpMethod == "HEAD"
+	var request *astinfo.Field
+	if len(args) == 1 {
+		request = method.Params[1]
+	}
+	if len(args) > 1 && (query || strings.Contains(method.Comment.Url, "{")) {
+		return fmt.Errorf("%s must take one request struct to bind its url", method.Name)
+	}
+	argType := ""
+	if request != nil {
+		argType = request.Type.RefName(file)
+	}
+	call, err := buildRestrpcURLCall(structName, method.Name, data.RequestArg, argType, method.Comment.Url, request, query)
+	if err != nil {
+		return err
+	}
+	if call != nil {
+		data.HasURLFunc = true
+		data.URLFunc = call.FuncName
+		data.BodyArg = call.BodyArg
+		if call.Strconv {
+			file.GetImport(astbasic.SimplePackage("strconv", "strconv"))
+		}
+	}
+
 	tpl, err := template.New("restrpcClient").Parse(clientTemplate)
 	if err != nil {
 		panic("Failed to parse restrpc client template: " + err.Error())
@@ -107,7 +136,13 @@ func (receiver *{{.StructName}}) {{.MethodName}}(ctx context.Context, {{.Params}
 	}
 
 	file.GetImport(astbasic.SimplePackage("context", "context"))
+	if call != nil {
+		var helper strings.Builder
+		helper.WriteString(call.Code)
+		file.AddBuilder(&helper)
+	}
 	file.AddBuilder(&sb)
+	return nil
 }
 
 var restrpcGenerated bool
@@ -125,6 +160,7 @@ func (r *RestrpcGen) GenerateCommon(file *astinfo.GenedFile) {
 	file.GetImport(astbasic.SimplePackage("io", "io"))
 	file.GetImport(astbasic.SimplePackage("net/http", "http"))
 	file.GetImport(astbasic.SimplePackage("net/url", "url"))
+	file.GetImport(astbasic.SimplePackage("sort", "sort"))
 	file.GetImport(astbasic.SimplePackage("strings", "strings"))
 	var content strings.Builder
 	content.WriteString(`
@@ -160,30 +196,9 @@ func (e *RestError) GetErrorCode() int {
 type restrpcClient struct {
 	RestfulClient
 }
-
-// calcUrl appends parameter fields to the restrpc path as a query string.
-// A nil parameter returns name unchanged.
-func (client *restrpcClient) calcUrl(ctx context.Context, name string, parameter any) (string, error) {
-	path := name
-	if parameter != nil {
-		query, qerr := restrpcEncodeQuery(parameter)
-		if qerr != nil {
-			client.rpcLogger.LogError(ctx, client.Prefix+name, qerr.Error())
-			return "", qerr
-		}
-		if query != "" {
-			if strings.Contains(client.Prefix+name, "?") {
-				path = name + "&" + query
-			} else {
-				path = name + "?" + query
-			}
-		}
-	}
-	return path, nil
-}
-
+` + genURLFunc + `
 // SendRequest calls a RESTful method through RestfulClient.
-// It turns a non-2xx status into *RestError and decodes a 2xx body into result. GET and HEAD send no body; the caller passes a path from calcUrl.
+// It turns a non-2xx status into *RestError and decodes a 2xx body into result. GET and HEAD send no body; the caller passes a path from genUrl.
 func (client *restrpcClient) SendRequest(ctx context.Context, method, name string, parameter any, result any) error {
 	var request io.Reader
 	if method != http.MethodGet && method != http.MethodHead {
@@ -216,25 +231,6 @@ func (client *restrpcClient) SendRequest(ctx context.Context, method, name strin
 		}
 	}
 	return nil
-}
-
-func restrpcEncodeQuery(parameter any) (string, error) {
-	content, err := json.Marshal(parameter)
-	if err != nil {
-		return "", err
-	}
-	var m map[string]any
-	if err := json.Unmarshal(content, &m); err != nil {
-		return "", err
-	}
-	values := url.Values{}
-	for k, v := range m {
-		if v == nil {
-			continue
-		}
-		values.Set(k, fmt.Sprint(v))
-	}
-	return values.Encode(), nil
 }
 `)
 	file.AddBuilder(&content)

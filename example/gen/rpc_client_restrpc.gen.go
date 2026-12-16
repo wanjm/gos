@@ -10,6 +10,8 @@ import (
 	io "io"
 	http "net/http"
 	url "net/url"
+	sort "sort"
+	strconv "strconv"
 	strings "strings"
 )
 
@@ -46,29 +48,35 @@ type restrpcClient struct {
 	RestfulClient
 }
 
-// calcUrl appends parameter fields to the restrpc path as a query string.
-// A nil parameter returns name unchanged.
-func (client *restrpcClient) calcUrl(ctx context.Context, name string, parameter any) (string, error) {
-	path := name
-	if parameter != nil {
-		query, qerr := restrpcEncodeQuery(parameter)
-		if qerr != nil {
-			client.rpcLogger.LogError(ctx, client.Prefix+name, qerr.Error())
-			return "", qerr
-		}
-		if query != "" {
-			if strings.Contains(client.Prefix+name, "?") {
-				path = name + "&" + query
-			} else {
-				path = name + "?" + query
-			}
-		}
+// genUrl substitutes {name} in rawURL from path, then appends query.
+// A path value is escaped before replace. An empty path value or a {name} left in the URL returns an error.
+func genUrl(rawURL string, path map[string]string, query url.Values) (string, error) {
+	keys := make([]string, 0, len(path))
+	for key := range path {
+		keys = append(keys, key)
 	}
-	return path, nil
+	sort.Slice(keys, func(i, j int) bool { return len(keys[i]) > len(keys[j]) })
+	for _, key := range keys {
+		value := path[key]
+		if value == "" {
+			return "", fmt.Errorf("%s is empty", key)
+		}
+		rawURL = strings.ReplaceAll(rawURL, "{"+key+"}", url.PathEscape(value))
+	}
+	if strings.Contains(rawURL, "{") {
+		return "", fmt.Errorf("unreplaced path in %s", rawURL)
+	}
+	if len(query) == 0 {
+		return rawURL, nil
+	}
+	if strings.Contains(rawURL, "?") {
+		return rawURL + "&" + query.Encode(), nil
+	}
+	return rawURL + "?" + query.Encode(), nil
 }
 
 // SendRequest calls a RESTful method through RestfulClient.
-// It turns a non-2xx status into *RestError and decodes a 2xx body into result. GET and HEAD send no body; the caller passes a path from calcUrl.
+// It turns a non-2xx status into *RestError and decodes a 2xx body into result. GET and HEAD send no body; the caller passes a path from genUrl.
 func (client *restrpcClient) SendRequest(ctx context.Context, method, name string, parameter any, result any) error {
 	var request io.Reader
 	if method != http.MethodGet && method != http.MethodHead {
@@ -103,31 +111,49 @@ func (client *restrpcClient) SendRequest(ctx context.Context, method, name strin
 	return nil
 }
 
-func restrpcEncodeQuery(parameter any) (string, error) {
-	content, err := json.Marshal(parameter)
-	if err != nil {
-		return "", err
-	}
-	var m map[string]any
-	if err := json.Unmarshal(content, &m); err != nil {
-		return "", err
-	}
-	values := url.Values{}
-	for k, v := range m {
-		if v == nil {
-			continue
-		}
-		values.Set(k, fmt.Sprint(v))
-	}
-	return values.Encode(), nil
-}
-
 type OrderClientStruct struct {
 	client restrpcClient
 }
 
+// getOrderURL builds the request URL for this call.
+// It fills path variables from the request and appends the remaining query fields.
+func (receiver *OrderClientStruct) getOrderURL(req *biz.GetOrderRequest) (string, error) {
+	if req == nil {
+		return "", fmt.Errorf("request is nil")
+	}
+	var path map[string]string
+	query := url.Values{}
+	query.Set("id", strconv.FormatInt(int64(req.Id), 10))
+	return genUrl("/order/get", path, query)
+}
+
 func (receiver *OrderClientStruct) GetOrder(ctx context.Context, req *biz.GetOrderRequest) (obj *biz.GetOrderResponse, err error) {
-	path, err := receiver.client.calcUrl(ctx, "/order/get", req)
+	path, err := receiver.getOrderURL(req)
+	if err != nil {
+		return
+	}
+	err = receiver.client.SendRequest(ctx, "GET", path, nil, &obj)
+	return
+}
+
+// getOrderPathURL builds the request URL for this call.
+// It fills path variables from the request and appends the remaining query fields.
+func (receiver *OrderClientStruct) getOrderPathURL(req *biz.GetOrderPathRequest) (string, error) {
+	if req == nil {
+		return "", fmt.Errorf("request is nil")
+	}
+	path := map[string]string{
+		"id": req.ID,
+	}
+	query := url.Values{}
+	if req.Verbose {
+		query.Set("verbose", strconv.FormatBool(req.Verbose))
+	}
+	return genUrl("/order/{id}", path, query)
+}
+
+func (receiver *OrderClientStruct) GetOrderPath(ctx context.Context, req *biz.GetOrderPathRequest) (obj *biz.GetOrderResponse, err error) {
+	path, err := receiver.getOrderPathURL(req)
 	if err != nil {
 		return
 	}

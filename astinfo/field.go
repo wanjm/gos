@@ -84,6 +84,9 @@ func (field *Field) parseTag(fieldType *ast.BasicLit) {
 					}
 				case VALIDATE:
 					field.Tags[VALIDATE] = value
+				case JSON:
+					// Keep omitempty so restrpc query generation can see it.
+					field.Tags[JSON] = value
 				default:
 					field.Tags[kv[0]] = strings.Split(value, ",")[0]
 				}

@@ -217,17 +217,25 @@ type Jsinternal interface {
 1. 使用 HTTP method（默认 `POST`；可写 `method=GET|POST|PUT|DELETE|PATCH`）
 2. 成功：HTTP 2xx，响应体直接反序列化为返回对象
 3. 失败：HTTP 非 2xx，将响应体反序列化为 `*RestError` 并作为 `error` 返回；网络/编解码等本地失败则返回本地 `error`
-4. `GET` / `HEAD`：参数编码为 query；其他 method：JSON body
+4. `GET` / `HEAD`：从请求结构体生成 URL。`url` 里的 `{json名}` 用同名 JSON 字段替换，该字段不再进入 query。其余导出字段写入 query；`json:"-"` 跳过，`omitempty` 跳过空值。POST 等 method 的 body 仍是整个结构体；URL 含 `{json名}` 时同样替换 path
 
 ```go
 func GetOrderHost() string {
 	return "http://order.internal"
 }
 
+type GetOrderPathRequest struct {
+	ID      string `json:"id"`
+	Verbose bool   `json:"verbose,omitempty"`
+}
+
 // @gos type=restrpc; host=GetOrderHost()
 type OrderClient interface {
 	// @gos url="/order/get"; method=GET
 	GetOrder(ctx context.Context, req *GetOrderRequest) (*GetOrderResponse, error)
+
+	// @gos url="/order/{id}"; method=GET
+	GetOrderPath(ctx context.Context, req *GetOrderPathRequest) (*GetOrderResponse, error)
 
 	// @gos url="/order/create"
 	CreateOrder(ctx context.Context, req *CreateOrderRequest) (*CreateOrderResponse, error)

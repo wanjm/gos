@@ -1,3 +1,10 @@
+## 2026-12-16 13:26:00
+
+- **Work item:** restrpc path and query URL
+- **Result:** each GET/HEAD method builds its URL with `genUrl`; `{jsonName}` fills the path and is omitted from the query
+- **Docs:** guide.md 3.7; technical.md RPC clients
+- **Commit:** feat: restrpc 用 genUrl 绑定 path 和 query
+
 ## 2026-12-15 22:31:00
 
 - **Work item:** unexport rpc client types

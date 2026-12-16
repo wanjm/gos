@@ -30,6 +30,11 @@ type GetOrderResponse struct {
 	Id int64 `json:"id"`
 }
 
+type GetOrderPathRequest struct {
+	ID      string `json:"id"`
+	Verbose bool   `json:"verbose,omitempty"`
+}
+
 type CreateOrderRequest struct {
 	Name string `json:"name"`
 }
@@ -79,11 +84,14 @@ type BookClient interface {
 	ListBook(ctx context.Context, req *GetBookRequest) (*GetBookResponse, error)
 }
 
-// OrderClient is a restrpc client. HTTP status decides success, and GET encodes the request as a query.
+// OrderClient is a restrpc client. HTTP status decides success. GET reads the URL from the request struct.
 // @gos type=restrpc; host=GetOrderHost()
 type OrderClient interface {
 	// @gos url="/order/get"; method=GET
 	GetOrder(ctx context.Context, req *GetOrderRequest) (*GetOrderResponse, error)
+
+	// @gos url="/order/{id}"; method=GET
+	GetOrderPath(ctx context.Context, req *GetOrderPathRequest) (*GetOrderResponse, error)
 
 	// @gos url="/order/create"
 	CreateOrder(ctx context.Context, req *CreateOrderRequest) (*CreateOrderResponse, error)

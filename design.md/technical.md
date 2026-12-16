@@ -56,7 +56,7 @@ prpc、srpc、restrpc interface 的 `header=函数名` 指向开发者写的同�
 |--------|------|------|--------|
 | prpc | JSON array | `{c,o}`，`o` 为 `[error, obj]` | 忽略，任何 status 都解码 body |
 | srpc | JSON object（无参时 body 为 `null`） | `{code,msg,obj}` | 忽略 |
-| restrpc | JSON object；GET/HEAD 为 query | body 即业务对象 | 非 2xx 返回 `*RestError` |
+| restrpc | JSON object。GET/HEAD 由每个方法生成的 URL 函数调用 `genUrl(rawURL, path map[string]string, query url.Values)`：`{json名}` 替换 path，用过的字段不进 query，`json:"-"` 与 `omitempty` 决定其余 query | body 即业务对象 | 非 2xx 返回 `*RestError` |
 
 ## Go client export
 
